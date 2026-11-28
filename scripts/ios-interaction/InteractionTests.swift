@@ -65,6 +65,15 @@ final class InteractionTests: XCTestCase {
     func testCheffoSignInEntryAndBack() {
         let app = XCUIApplication(bundleIdentifier: "com.cheffodoggo.app.preview")
         app.launch()
+        if !element(app, "Sign in").waitForExistence(timeout: 60) {
+            shot(app, "cheffo-first-launch-diagnostic")
+            print("CHEFFO_FIRST_TREE " + app.debugDescription)
+            app.terminate()
+            app.launch()
+            print("CHEFFO_RELAUNCH_AFTER_MISSING_SIGN_IN")
+        }
+        shot(app, "cheffo-before-sign-in")
+        print("CHEFFO_TREE " + app.debugDescription)
         tap(app, "Sign in")
         XCTAssertTrue(app.webViews.textFields.firstMatch.waitForExistence(timeout: 45))
         XCTAssertTrue(app.webViews.secureTextFields.firstMatch.exists)

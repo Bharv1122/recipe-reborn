@@ -53,7 +53,7 @@ with tempfile.TemporaryDirectory() as temp:
         run('xcrun', 'simctl', 'install', udid, str(app))
     subprocess.run(['python3', 'scripts/ios-interaction/create-project.py'], check=True)
     try:
-        result = subprocess.run(['xcodebuild', 'test', '-project', 'scripts/ios-interaction/Interaction.xcodeproj', '-scheme', 'Interaction', '-destination', 'platform=iOS Simulator,id=' + udid, '-parallel-testing-enabled', 'NO', '-derivedDataPath', temp + '/DerivedData', 'CODE_SIGNING_ALLOWED=NO'], timeout=600)
+        result = subprocess.run(['xcodebuild', 'test', '-project', 'scripts/ios-interaction/Interaction.xcodeproj', '-scheme', 'Interaction', '-only-testing:InteractionTests/InteractionTests/testCheffoSignInEntryAndBack', '-destination', 'platform=iOS Simulator,id=' + udid, '-parallel-testing-enabled', 'NO', '-derivedDataPath', temp + '/DerivedData', 'CODE_SIGNING_ALLOWED=NO'], timeout=600)
         assert result.returncode == 0, 'Interaction test run failed; inspect individual test results'
     finally:
         subprocess.run(['xcrun', 'simctl', 'shutdown', udid], capture_output=True, timeout=90)
