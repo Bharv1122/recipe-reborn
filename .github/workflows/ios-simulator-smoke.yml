@@ -1,8 +1,8 @@
-name: Existing iOS bundle smoke test
+name: Existing iOS bundle interaction tests
 on:
   push:
     branches: [codex/ios-simulator-smoke-20261128]
-    paths: [.github/workflows/ios-simulator-smoke.yml, scripts/ios-simulator-smoke.py]
+    paths: [.github/workflows/ios-simulator-smoke.yml, scripts/ios-simulator-smoke.py, 'scripts/ios-interaction/**']
 permissions:
   contents: read
 jobs:
