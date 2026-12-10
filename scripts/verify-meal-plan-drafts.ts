@@ -6,7 +6,7 @@ import type { GeneratePlanOptions } from '../lib/meal-plan-generation';
 
 const settings: GeneratePlanOptions = { weekStartDate: '2026-10-05', mealTypes: ['dinner'], servings: 2, allergies: [], dislikedIngredients: [], dietaryPreferences: [] };
 const meals: ValidatedDayPlan[] = DAYS.map(day => ({ day, meals: { breakfast: undefined, lunch: undefined, snack: undefined, dinner: {
-  title: `${day} rice bowl`, ingredients: ['1 cup rice', '2 carrots'], instructions: 'Cook the rice in water for 20 minutes. Steam the carrots until tender and serve.',
+  title: ['Cumin rice', 'Basil pilaf', 'Carrot fritters', 'Potato soup', 'Bean tacos', 'Zucchini stew', 'Cabbage rolls'][DAYS.indexOf(day)], ingredients: ['1 cup rice', '2 carrots'], instructions: `On ${day}, cook the rice in water for 20 minutes. Steam the carrots until tender and serve.`,
   prepTime: '5 minutes', cookTime: '20 minutes', servings: 2, dietaryTags: [], estimatedCalories: 300,
 } } }));
 
@@ -23,6 +23,7 @@ function fixture() {
   const db: any = {
     $queryRaw: async (strings: TemplateStringsArray, ...args: any[]) => {
       const sql = strings.join('?');
+      if (sql.includes('SELECT "recentRecipes"')) return [{ recentRecipes: [] }];
       if (sql.includes('FROM "User"')) return [{ id: args[0] }];
       if (sql.includes('AS count')) {
         const owner = args[0], pendingCutoff = args[1];
@@ -35,6 +36,7 @@ function fixture() {
     },
     $executeRaw: async (strings: TemplateStringsArray, ...args: any[]) => {
       const sql = strings.join('?');
+      if (sql.includes('SET "recentRecipes"')) return 1;
       if (sql.includes('SET "generationSettings"')) {
         const plan = plans.get(args[1]);
         assert.equal(plan.userId, args[2]);

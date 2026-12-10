@@ -1,3 +1,4 @@
+import { identifyDish, previousDish, type DishIdentity } from './recipe-variety';
 import { z } from 'zod';
 import { hasMetricCookingMeasures } from '../shared/cooking-measurements';
 import { findUnmeasuredIngredients } from '../shared/ingredient-quantities';
@@ -112,40 +113,6 @@ function containsPreparedShortcut(meal: ValidatedMeal): boolean {
   );
 }
 
-const NON_DISTINCT_TITLE_WORDS = new Set([
-  ...DAYS,
-  'breakfast',
-  'lunch',
-  'dinner',
-  'snack',
-  'recipe',
-  'and',
-  'with',
-  'the',
-]);
-
-function distinctiveTitleTokens(title: string): string[] {
-  return normalizeText(title)
-    .split(' ')
-    .filter((token) => token.length > 1 && !NON_DISTINCT_TITLE_WORDS.has(token as DayName));
-}
-
-function titlesDescribeSameMeal(first: string, second: string): boolean {
-  const firstTokens = new Set(distinctiveTitleTokens(first));
-  const secondTokens = new Set(distinctiveTitleTokens(second));
-  if (firstTokens.size === 0 || secondTokens.size === 0) return false;
-
-  const firstKey = Array.from(firstTokens).sort().join(' ');
-  const secondKey = Array.from(secondTokens).sort().join(' ');
-  if (firstKey === secondKey) return true;
-
-  // Catch minor wording changes such as "lemon herb roasted chicken" versus
-  // "roasted lemon herb chicken" without collapsing broadly similar dishes.
-  if (Math.min(firstTokens.size, secondTokens.size) < 3) return false;
-  const shared = Array.from(firstTokens).filter((token) => secondTokens.has(token)).length;
-  return shared / Math.max(firstTokens.size, secondTokens.size) >= 0.8;
-}
-
 /** Keep generation instructions aligned with the exclusions validation enforces. */
 export function expandBlockedIngredients(allergies: string[], dislikes: string[] = []): string[] {
   return expandedFoodTerms(allergies, dislikes);
@@ -255,7 +222,7 @@ export function parseMealPlanContent(content: string): unknown {
 
 export function validateMealPlan(
   value: unknown,
-  options: { mealTypes: MealType[]; servings: number; allergies: string[]; dislikedIngredients?: string[]; usMeasures?: boolean; requireQuantities?: boolean; checkPortions?: boolean },
+  options: { recentRecipes?: DishIdentity[]; mealTypes: MealType[]; servings: number; allergies: string[]; dislikedIngredients?: string[]; usMeasures?: boolean; requireQuantities?: boolean; checkPortions?: boolean },
 ): MealPlanValidationResult {
   if (!Array.isArray(value)) {
     return {
@@ -274,7 +241,7 @@ export function validateMealPlan(
 
   const seenDays = new Set<string>();
   const validatedByDay = new Map<DayName, ValidatedDayPlan>();
-  const acceptedMealsByType = new Map<MealType, Array<{ day: DayName; title: string }>>();
+  const priorDishes = [...(options.recentRecipes ?? [])];
 
   for (const rawDay of value) {
     if (!rawDay || typeof rawDay !== 'object' || Array.isArray(rawDay)) {
@@ -335,23 +302,13 @@ export function validateMealPlan(
       }
       const meal = validation.meal;
 
-      const priorMeal = (acceptedMealsByType.get(mealType) ?? []).find((candidate) =>
-        titlesDescribeSameMeal(candidate.title, meal.title)
-      );
+      const identity = identifyDish(meal);
+      const priorMeal = previousDish(priorDishes, identity);
       if (priorMeal) {
-        errors.push({
-          code: 'duplicate_meal',
-          message: `${day} ${mealType} repeats or closely duplicates ${priorMeal.day} ${mealType} (${priorMeal.title}).`,
-          day,
-          mealType,
-        });
+        errors.push({ code: 'duplicate_meal', message: `${day} ${mealType} repeats ${priorMeal.title}.`, day, mealType });
         continue;
       }
-
-      const acceptedMeals = acceptedMealsByType.get(mealType) ?? [];
-      acceptedMeals.push({ day, title: meal.title });
-      acceptedMealsByType.set(mealType, acceptedMeals);
-
+      priorDishes.push(identity);
       meals[mealType] = meal;
     }
 

@@ -1,3 +1,4 @@
+import { RecipeVarietyConflict, recentDishes } from '@/lib/recipe-variety-store';
 import { randomUUID } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
@@ -121,6 +122,7 @@ export async function POST(req: Request) {
     let generated: { plan: ValidatedDayPlan[]; attempts: number };
     try {
       generated = await generateValidatedPlan({
+        recentRecipes: await recentDishes(userId),
         weekStartDate,
         dietaryPreferences,
         calorieTarget,
@@ -182,6 +184,7 @@ export async function POST(req: Request) {
     });
   } catch (error) {
     if (draftId && ownerId) await failMealPlanDraft(draftId, ownerId).catch(() => {});
+    if (error instanceof RecipeVarietyConflict) return NextResponse.json({ error: error.message }, { status: 409 });
     if (error instanceof MealPlanDraftError) return NextResponse.json({ error: error.message }, { status: error.status });
     console.error('[meal-plan] failed', {
       requestId,

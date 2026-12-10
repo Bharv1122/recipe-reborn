@@ -35,7 +35,7 @@ function validPlan() {
     breakfast: {
       title: breakfastTitles[index],
       ingredients: ['1/2 cup rolled oats', '1 cup oat milk', '1 banana'],
-      instructions: 'Simmer the oats and oat milk, then top with banana.',
+      instructions: `Simmer the oats and oat milk, then top with banana. Plate as ${breakfastTitles[index]}.`,
       prepTime: '5 min',
       cookTime: '8 min',
       servings: 1,
@@ -45,7 +45,7 @@ function validPlan() {
     dinner: {
       title: dinnerTitles[index],
       ingredients: ['4 oz chicken breast', '1/2 cup brown rice', '1 cup broccoli'],
-      instructions: 'Cook the chicken and rice. Steam the broccoli and combine.',
+      instructions: `Cook the chicken and rice. Steam the broccoli and combine. Plate as ${dinnerTitles[index]}.`,
       prepTime: '10 min',
       cookTime: '20 min',
       servings: '1',

@@ -1,3 +1,4 @@
+import { recordDishes, recentDishes, RecipeVarietyConflict } from './recipe-variety-store';
 import { randomUUID } from 'node:crypto';
 import type { Prisma } from '@prisma/client';
 import { z } from 'zod';
@@ -51,9 +52,12 @@ export async function reserveMealPlanDraft(userId: string, settings: GeneratePla
 
 export async function completeMealPlanDraft(id: string, userId: string, meals: ValidatedDayPlan[], deps: Dependencies = {}) {
   const now = (deps.now ?? (() => new Date()))();
-  const changed = await (deps.db ?? prisma).$executeRaw`UPDATE "MealPlanDraft" SET meals = ${JSON.stringify(meals)}::jsonb, status = 'ready'
-    WHERE id = ${id} AND "userId" = ${userId} AND status = 'pending' AND "createdAt" > ${new Date(now.getTime() - PENDING_TTL_MS)}`;
-  if (!changed) throw new MealPlanDraftError(503, 'The preview took too long. Please generate it again. Nothing was saved.');
+  await (deps.db ?? prisma).$transaction(async tx => {
+    const changed = await tx.$executeRaw`UPDATE "MealPlanDraft" SET meals = ${JSON.stringify(meals)}::jsonb, status = 'ready'
+      WHERE id = ${id} AND "userId" = ${userId} AND status = 'pending' AND "createdAt" > ${new Date(now.getTime() - PENDING_TTL_MS)}`;
+    if (!changed) throw new MealPlanDraftError(503, 'The preview took too long. Please generate it again. Nothing was saved.');
+    await recordDishes(tx, userId, meals.flatMap(day => Object.values(day.meals).filter((meal): meal is ValidatedMeal => !!meal)));
+  });
 }
 
 export async function failMealPlanDraft(id: string, userId: string, deps: Dependencies = {}) {
@@ -365,7 +369,7 @@ export async function changeMealPlanDraftMeal(
     if (!options.replace) throw new MealPlanDraftError(503, 'Meal replacement is temporarily unavailable. Your current meal was kept.');
     const generated = await options.replace({ ...slot, servings: draft.settings.servings, ...slotPreferences(draft, profile),
       dietaryPreferences: draft.settings.dietaryPreferences, preferredIngredients: draft.settings.preferredIngredients ?? [],
-      excludedTitles: [current.title, ...otherTitles(draft, slot)] });
+      recentRecipes: await recentDishes(userId, db), excludedTitles: [current.title, ...otherTitles(draft, slot)] });
     const checked = generated && validateMeal(generated, { servings: draft.settings.servings, ...slotPreferences(draft, profile), usMeasures: true, ...slot });
     if (!checked || !checked.success) throw new MealPlanDraftError(422, 'No safe replacement was produced. Your current meal was kept.');
     candidate = checked.meal;
@@ -383,13 +387,17 @@ export async function changeMealPlanDraftMeal(
     } else {
       // Preferences can change while the model runs; recheck before writing.
       const [latest] = await tx.$queryRaw<Array<{ allergies: string[]; dislikedIngredients: string[] }>>`
-        SELECT allergies, "dislikedIngredients" FROM "User" WHERE id = ${userId} FOR SHARE`;
+        SELECT allergies, "dislikedIngredients" FROM "User" WHERE id = ${userId} FOR UPDATE`;
       if (!latest) throw new MealPlanDraftError(401, 'Please sign in again.');
       if (!validateMeal(candidate, { servings: locked.settings.servings, ...slotPreferences(locked, latest), ...slot }).success) {
         throw new MealPlanDraftError(409, 'Your food preferences changed. Your current meal was kept; please try again.');
       }
       if (change.kind === 'replace' && repeatsPlanTitle(locked, slot, lockedCurrent, candidate)) {
         throw new MealPlanDraftError(409, 'That replacement repeats another meal in this plan. Your current meal was kept; please try again.');
+      }
+      if (change.kind === 'replace') {
+        try { await recordDishes(tx, userId, [candidate]); }
+        catch (error) { if (error instanceof RecipeVarietyConflict) throw new MealPlanDraftError(409, error.message); throw error; }
       }
       stored = { ...candidate, nutrition };
       delete recipeIds[`${slot.day}:${slot.mealType}`];

@@ -1,3 +1,4 @@
+import { varietyInstruction, type DishIdentity } from './recipe-variety';
 import { recipeChat, canRetryRecipeAI, BackupTransportError } from './ai-provider';
 import { AI_API_KEY, MODEL_FAST, MODEL_SMART } from './ai';
 import { US_COOKING_MEASURES } from '../shared/cooking-measurements';
@@ -10,6 +11,7 @@ import {
 import { findBlockedFood } from './food-preferences';
 
 export interface GeneratePlanOptions {
+  recentRecipes?: DishIdentity[];
   weekStartDate: string;
   dietaryPreferences: string[];
   calorieTarget?: number;
@@ -375,7 +377,7 @@ async function repairInvalidMeals(
         model,
         Array.from(titlesBySlot.entries())
           .filter(([key]) => key !== `${slot.day}:${slot.mealType}`)
-          .map(([, title]) => title),
+          .map(([, title]) => title).concat((options.recentRecipes ?? []).map(dish => dish.title)),
         errors.filter(error => error.day === slot.day && error.mealType === slot.mealType),
         day[slot.mealType],
         );
@@ -397,7 +399,7 @@ export async function generateValidatedPlan(
   options: GeneratePlanOptions,
 ): Promise<{ plan: ValidatedDayPlan[]; attempts: number }> {
   options = { ...options, usMeasures: options.usMeasures ?? true, deadlineAt: options.deadlineAt ?? Date.now() + 250_000 };
-  const basePrompt = buildPrompt(options);
+  const basePrompt = [buildPrompt(options), varietyInstruction(options.recentRecipes ?? [])].join('\n');
   const maxTokens = DAYS.length * options.mealTypes.length * 350;
   let retryReasons: string[] = [];
   let lastFailures: MealPlanValidationError[] = [];
@@ -423,6 +425,7 @@ export async function generateValidatedPlan(
     }
 
     const validation = validateMealPlan(parsed, {
+      recentRecipes: options.recentRecipes,
       mealTypes: options.mealTypes,
       servings: options.servings,
       allergies: options.allergies,
@@ -435,6 +438,7 @@ export async function generateValidatedPlan(
     let repaired = await repairInvalidMeals(parsed, validation.errors, options, MODEL_FAST, repairFailures);
     if (repaired) {
       const repairedValidation = validateMealPlan(repaired, {
+        recentRecipes: options.recentRecipes,
         mealTypes: options.mealTypes,
         servings: options.servings,
         allergies: options.allergies,
@@ -451,6 +455,7 @@ export async function generateValidatedPlan(
       finalRepairUnavailable = Object.values(repairFailures).reduce((sum, count) => sum + count, 0) > failuresBeforeSmart;
       if (repaired) {
         const finalValidation = validateMealPlan(repaired, {
+          recentRecipes: options.recentRecipes,
           mealTypes: options.mealTypes,
           servings: options.servings,
           allergies: options.allergies,
