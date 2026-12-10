@@ -426,3 +426,10 @@ model MealPlanDraft {
   @@index([userId, createdAt])
   @@index([expiresAt])
 }
+
+
+// A spent gift stays spent even if its recipient later deletes their account.
+model LifetimePremiumGift {
+  codeHash   String    @id
+  redeemedAt DateTime?
+}

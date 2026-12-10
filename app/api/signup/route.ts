@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { Prisma } from '@prisma/client';
 import type { PartnerOffer } from '@/lib/partner-offers';
+import { redeemLifetimeGift } from '@/lib/lifetime-premium-gift';
 import bcrypt from 'bcryptjs';
 import { prisma } from '@/lib/db';
 import { rateLimit, getClientIp } from '@/lib/rate-limit';
@@ -114,6 +115,14 @@ export async function POST(request: NextRequest) {
       typeof code === 'string' ? code : null,
       typeof src === 'string' ? src : null,
     );
+
+    if (!typedOffer && code) {
+      const gift = await redeemLifetimeGift(code, { email, password: hashedPassword });
+      if (gift === 'used') return NextResponse.json({ error: 'That code has already been used.' }, { status: 409 });
+      if (typeof gift === 'object') {
+        return NextResponse.json({ message: 'User created successfully', user: gift.user }, { status: 201 });
+      }
+    }
 
     if (typedOffer?.requiresCompletion) {
       return NextResponse.json({ error: 'TESTERTHANKS is a reward for completing the 14-day test. Sign up without this code; redeem it after Beth confirms completion.' }, { status: 400 });
