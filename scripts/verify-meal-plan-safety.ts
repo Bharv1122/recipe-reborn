@@ -1,3 +1,4 @@
+import { findBlockedFoodInRecipe } from '../lib/food-preferences';
 import assert from 'node:assert/strict';
 import {
   DAYS,
@@ -218,3 +219,13 @@ assert.deepEqual(parseStoredRecipeList('["salt","pepper"]'), ['salt', 'pepper'])
 assert.deepEqual(parseStoredRecipeList('salt\npepper'), ['salt', 'pepper']);
 
 console.log('Meal-plan safety verification passed.');
+
+const reportedDislikes = ['Vegetables', 'sea food and spicy'];
+for (const food of ['baked salmon', 'tuna', 'shrimp', 'carrots', 'jalapeños', 'red pepper flakes']) {
+  for (const dish of [
+    { title: food, ingredients: [], instructions: '' },
+    { title: 'Rice bowl', ingredients: [food], instructions: '' },
+    { title: 'Rice bowl', ingredients: [], instructions: 'Fold in ' + food },
+  ]) assert.ok(findBlockedFoodInRecipe(dish, reportedDislikes, 'dislike'), food);
+}
+assert.equal(findBlockedFoodInRecipe({ title: 'Cinnamon oats', ingredients: ['oats', 'milk'], instructions: 'Stir in cinnamon.' }, reportedDislikes, 'dislike'), null);
