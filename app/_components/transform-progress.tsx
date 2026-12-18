@@ -49,7 +49,7 @@ export function TransformProgress({ additives }: { additives: DetectedAdditive[]
             {additives.length} flagged item{additives.length === 1 ? '' : 's'}
           </p>
           <div className="flex flex-wrap gap-1.5">
-            {additives.slice(0, 6).map((a) => (
+            {additives.map((a) => (
               <span
                 key={a.name}
                 className="rounded-full bg-red-100 px-2 py-0.5 text-xs font-medium text-red-700"
@@ -57,11 +57,7 @@ export function TransformProgress({ additives }: { additives: DetectedAdditive[]
                 {a.name}
               </span>
             ))}
-            {additives.length > 6 && (
-              <span className="rounded-full bg-red-100 px-2 py-0.5 text-xs font-medium text-red-700">
-                +{additives.length - 6} more
-              </span>
-            )}
+
           </div>
         </div>
       )}

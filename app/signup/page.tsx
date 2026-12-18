@@ -29,11 +29,11 @@ export default async function SignupPage(
             </span>
           </Link>
           <h2 className="mt-6 text-3xl font-extrabold text-white">
-            {fromUnlock ? 'Unlock your fresh recipe' : 'Create your account'}
+            {fromUnlock ? 'Create your free account' : 'Create your account'}
           </h2>
           <p className="mt-2 text-sm text-emerald-50/90">
             {fromUnlock
-              ? 'Your recipe is waiting on the other side.'
+              ? 'Save recipes and keep transforming the foods you love.'
               : 'Save your fresh recipes, track your savings, cook real food.'}
           </p>
         </div>
@@ -42,7 +42,7 @@ export default async function SignupPage(
           <div className="rounded-xl border border-emerald-300/60 bg-white/10 backdrop-blur px-4 py-3 text-center">
             <p className="inline-flex items-center gap-2 text-sm font-medium text-white">
               <Sparkles className="h-4 w-4 text-orange-300" />
-              You&apos;re one step from the full ingredient list, instructions &amp; your savings
+              Keep your recipes, adjust dietary preferences &amp; get 3 free recipes a month
             </p>
           </div>
         )}

@@ -130,7 +130,8 @@ export default async function HomePage() {
           </h2>
           <p className="text-xl text-white/90 mb-8 max-w-2xl mx-auto">
             Every packaged product in your kitchen has a fresher version. Find out what
-            yours looks like — 3 free recipes a month, no card required.
+            yours looks like — see a complete recipe before signing up. Free accounts include
+            3 recipes a month, no card required.
           </p>
           {!session && (
             <Link href="/signup">

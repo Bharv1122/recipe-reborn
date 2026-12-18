@@ -10,8 +10,6 @@ import {
   AlertTriangle,
   Leaf,
   ArrowRight,
-  Lock,
-  PiggyBank,
   Camera,
   Check,
 } from 'lucide-react';
@@ -19,15 +17,9 @@ import { detectAdditives, type DetectedAdditive } from '@/lib/additives';
 import { EXAMPLE_LABEL as EXAMPLE } from '@/lib/example-label';
 import { downscaleImage } from '@/lib/downscale-image';
 import { TransformProgress } from './transform-progress';
+import { GuestRecipeResult, GuestCostComparison, type GuestRecipe } from './guest-recipe-result';
 import { trackFunnelEvent } from '@/lib/funnel-analytics';
 
-interface GuestRecipe {
-  title: string;
-  freshIngredients: string[];
-  instructions: string[];
-  estimatedCostPerServing?: number;
-  storeBoughtCost?: number;
-}
 
 export function GuestScan() {
   const [ingredients, setIngredients] = useState('');
@@ -105,7 +97,7 @@ export function GuestScan() {
         return;
       }
       if (typeof data.handoffToken !== 'string' || !data.handoffToken) {
-        setWallMessage('Your preview was made, but it could not be secured for signup. Please try again.');
+        setWallMessage('Your recipe was made, but it could not be secured for signup. Please try again.');
         return;
       }
       setRecipe(data.recipe);
@@ -129,23 +121,15 @@ export function GuestScan() {
     }
   };
 
-  const savings =
-    recipe &&
-    typeof recipe.estimatedCostPerServing === 'number' &&
-    typeof recipe.storeBoughtCost === 'number' &&
-    recipe.storeBoughtCost > recipe.estimatedCostPerServing
-      ? recipe.storeBoughtCost - recipe.estimatedCostPerServing
-      : null;
-
   return (
     <div className="mx-auto w-full max-w-2xl bg-white rounded-2xl shadow-2xl p-5 sm:p-8 text-left">
       {!recipe ? (
         <>
           <h2 className="text-xl font-bold text-gray-900 text-center mb-1">
-            See the fresh version — free, no signup
+            See your first full recipe — free, no signup
           </h2>
           <p className="text-sm text-gray-500 text-center mb-4">
-            Snap a photo of the ingredient label, or paste the list — and watch it transform.
+            Snap a label or paste ingredients to see the complete recipe, including amounts, cooking steps and times.
           </p>
 
           {/* Photo capture. On a phone the OS sheet offers Take Photo or the
@@ -270,7 +254,7 @@ export function GuestScan() {
                   {additives.length} flagged item{additives.length === 1 ? '' : 's'}
                 </p>
                 <div className="flex flex-wrap gap-1.5">
-                  {additives.slice(0, 5).map((a) => (
+                  {additives.map((a) => (
                     <span
                       key={a.name}
                       className="px-2 py-0.5 bg-red-100 text-red-700 rounded-full text-xs font-medium"
@@ -278,11 +262,7 @@ export function GuestScan() {
                       {a.name}
                     </span>
                   ))}
-                  {additives.length > 5 && (
-                    <span className="px-2 py-0.5 bg-red-100 text-red-700 rounded-full text-xs font-medium">
-                      +{additives.length - 5} more
-                    </span>
-                  )}
+
                 </div>
               </div>
               <div className="flex items-center justify-center py-2 sm:px-2 bg-white">
@@ -306,52 +286,22 @@ export function GuestScan() {
             </div>
           )}
 
-          {savings !== null && (
-            <div className="flex items-center gap-3 p-3 bg-gradient-to-r from-emerald-50 to-orange-50 border border-emerald-200 rounded-lg">
-              <PiggyBank className="h-6 w-6 text-emerald-600 flex-shrink-0" />
-              <p className="text-sm font-semibold text-emerald-700">
-                AI-estimated cost difference: ~${savings.toFixed(2)} per serving. Actual prices vary.
-              </p>
-            </div>
-          )}
-
-          {/* Recipe teaser with signup wall */}
-          <div>
-            <h3 className="text-2xl font-bold text-gray-900 mb-3">{recipe.title}</h3>
-            <div className="relative">
-              <ul className="space-y-1">
-                {recipe.freshIngredients.slice(0, 2).map((ing, i) => (
-                  <li key={i} className="flex items-start gap-2 text-gray-700">
-                    <span className="text-emerald-600 mt-1">•</span>
-                    <span>{ing}</span>
-                  </li>
-                ))}
-                {/* Blurred locked remainder */}
-                <li className="flex items-start gap-2 text-gray-700 blur-sm select-none" aria-hidden="true">
-                  <span className="text-emerald-600 mt-1">•</span>
-                  <span>{recipe.freshIngredients[2] || 'Fresh whole-food ingredient'}</span>
-                </li>
-                <li className="flex items-start gap-2 text-gray-700 blur-sm select-none" aria-hidden="true">
-                  <span className="text-emerald-600 mt-1">•</span>
-                  <span>{recipe.freshIngredients[3] || 'Fresh whole-food ingredient'}</span>
-                </li>
-              </ul>
-            </div>
-          </div>
+          <GuestCostComparison recipe={recipe} />
+          <GuestRecipeResult recipe={recipe} />
 
           <div className="rounded-xl border-2 border-emerald-300 bg-emerald-50 p-5 text-center space-y-3">
-            <Lock className="h-7 w-7 text-emerald-600 mx-auto" />
             <p className="font-semibold text-gray-900">
-              Sign up free to unlock the full recipe
+              Like this recipe? Save it and keep cooking.
             </p>
             <p className="text-sm text-gray-600">
-              Get the complete ingredient list, step-by-step instructions, and save it to your
-              collection — 3 free recipes a month, no card required.
+              Create a free account to save your recipe, personalize recipes to your dietary
+              preferences, and get 3 free recipes a month. Bringing this recipe into your
+              account uses one of those recipes. No card required.
             </p>
             <Link href="/signup?unlock=1" onClick={stashIngredientsForSignup}>
               <Button size="lg" className="bg-emerald-600 hover:bg-emerald-700 text-white">
                 <Sparkles className="mr-2 h-5 w-5" />
-                Sign Up Free to See It
+                Sign Up Free
               </Button>
             </Link>
           </div>

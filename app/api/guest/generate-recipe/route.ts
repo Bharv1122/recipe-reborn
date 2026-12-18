@@ -91,7 +91,7 @@ function recipeQualityIssues(recipe: GuestRecipe): string[] {
 }
 
 // Anonymous "try it free" recipe generation. No auth. Hard IP rate limit.
-// Returns a full recipe; the client shows a teaser + signup wall.
+// Returns a full recipe for immediate viewing; signup is for saving and account features.
 export async function POST(request: NextRequest) {
   try {
     const ip = getClientIp(request);
