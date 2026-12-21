@@ -1,3 +1,4 @@
+import { effectivePlan } from '@/lib/apple-access';
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
 import { MobileAuthError, requireMobileUserId } from '@/lib/mobile-auth';
@@ -5,14 +6,16 @@ import { MobileAuthError, requireMobileUserId } from '@/lib/mobile-auth';
 export async function GET(request: Request) {
   try {
     const userId = requireMobileUserId(request);
-    const account = await prisma.user.findUnique({
+    const rawPlan = await prisma.user.findUnique({
       where: { id: userId },
-      select: { subscriptionTier: true, subscriptionStatus: true, generationCount: true, lastGenerationReset: true, currentPeriodEnd: true, stripeCustomerId: true, stripeSubscriptionId: true },
+      select: { appleFreeTrial: true, appleExpiresAt: true, subscriptionTier: true, subscriptionStatus: true, generationCount: true, lastGenerationReset: true, currentPeriodEnd: true, stripeCustomerId: true, stripeSubscriptionId: true },
     });
+    const account = rawPlan ? effectivePlan(rawPlan) : null;
     if (!account) return NextResponse.json({ error: 'Account not found.' }, { status: 404 });
     return NextResponse.json({
       subscription: {
         tier: account.subscriptionTier,
+        apple: !!account.appleExpiresAt && account.appleExpiresAt > new Date(),
         status: account.subscriptionStatus,
         generationCount: account.generationCount,
         lastGenerationReset: account.lastGenerationReset,

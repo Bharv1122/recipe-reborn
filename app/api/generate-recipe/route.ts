@@ -1,3 +1,4 @@
+import { effectivePlan } from '@/lib/apple-access';
 import { recipeChat, canRetryRecipeAI } from '@/lib/ai-provider';
 import { labelRecipePrompt } from '@/lib/label-recipe-prompt';
 import { NextRequest, NextResponse } from 'next/server';
@@ -65,11 +66,11 @@ export async function POST(request: NextRequest) {
     }
 
     // Get user with subscription info
-    const user = await prisma.user.findUnique({
+    const rawPlan = await prisma.user.findUnique({
       where: { id: userId },
       select: {
         id: true,
-        subscriptionTier: true,
+        appleFreeTrial: true, appleExpiresAt: true, subscriptionTier: true,
         subscriptionStatus: true,
         generationCount: true,
         lastGenerationReset: true,
@@ -81,6 +82,7 @@ export async function POST(request: NextRequest) {
         currentPeriodEnd: true,
       },
     });
+    const user = rawPlan ? effectivePlan(rawPlan) : null;
 
     if (!user) {
       return NextResponse.json({ error: 'User not found' }, { status: 404 });

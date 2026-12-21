@@ -48,6 +48,12 @@ model User {
   image         String?
   createdAt     DateTime  @default(now())
 
+  appleAccountToken String @unique @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  appleOriginalId   String? @unique
+  appleFreeTrial    Boolean @default(false)
+  appleExpiresAt    DateTime?
+  appleCheckedAt    DateTime?
+
   // Subscription fields
   subscriptionTier     String    @default("free") // "free", "premium", "pro"
   subscriptionStatus   String    @default("active") // "active", "canceled", "past_due"

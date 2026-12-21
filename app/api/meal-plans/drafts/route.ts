@@ -1,3 +1,4 @@
+import { effectivePlan } from '@/lib/apple-access';
 import { randomUUID } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
@@ -69,19 +70,20 @@ export async function POST(req: Request) {
     } = requestResult.data;
 
     const profileStartedAt = performance.now();
-    const profile = await prisma.user.findUnique({
+    const rawPlan = await prisma.user.findUnique({
       where: { id: userId },
       select: {
         allergies: true,
         dislikedIngredients: true,
         likedIngredients: true,
-        subscriptionTier: true,
+        appleFreeTrial: true, appleExpiresAt: true, subscriptionTier: true,
         subscriptionStatus: true,
         signupSource: true,
         createdAt: true,
         currentPeriodEnd: true,
       },
     });
+    const profile = rawPlan ? effectivePlan(rawPlan) : null;
 
     const partnerTrial = profile ? await resolvePartnerTrial(profile) : null;
     const upgradeTrialCopy = partnerTrial?.offer

@@ -1,3 +1,4 @@
+import { effectivePlan } from '@/lib/apple-access';
 import { NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth-options';
@@ -13,10 +14,10 @@ export async function GET() {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const user = await prisma.user.findUnique({
+    const rawPlan = await prisma.user.findUnique({
       where: { id: session.user.id },
       select: {
-        subscriptionTier: true,
+        appleFreeTrial: true, appleExpiresAt: true, subscriptionTier: true,
         subscriptionStatus: true,
         generationCount: true,
         lastGenerationReset: true,
@@ -24,6 +25,7 @@ export async function GET() {
         stripeCustomerId: true,
       },
     });
+    const user = rawPlan ? effectivePlan(rawPlan) : null;
 
     if (!user) {
       return NextResponse.json({ error: 'User not found' }, { status: 404 });
@@ -50,7 +52,7 @@ export async function GET() {
       return total + perServing * (Number.isFinite(servings) && servings > 0 ? servings : 1);
     }, 0);
 
-    return NextResponse.json({ ...user, lifetimeSavings });
+    return NextResponse.json({ ...user, appleFreeTrial: undefined, appleExpiresAt: undefined, lifetimeSavings });
   } catch (error) {
     console.error('Error fetching user subscription:', error);
     return NextResponse.json(
