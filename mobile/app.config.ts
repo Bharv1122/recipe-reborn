@@ -1,5 +1,10 @@
 import type { ExpoConfig, ConfigContext } from 'expo/config';
 
+if (process.env.EAS_BUILD_PLATFORM === 'ios' && process.env.EAS_BUILD_PROFILE === 'production' &&
+    !process.env.EXPO_PUBLIC_SANDBOX_API_BASE_URL) {
+  throw new Error('Set a separate sandbox API for TestFlight and App Review before building for iOS.');
+}
+
 export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
   name: process.env.EXPO_PUBLIC_APP_NAME || 'Recipe Reborn',
@@ -70,6 +75,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   ],
   experiments: { typedRoutes: true },
   extra: {
+    sandboxApiBaseUrl: process.env.EXPO_PUBLIC_SANDBOX_API_BASE_URL,
     apiBaseUrl: process.env.EXPO_PUBLIC_API_BASE_URL || 'https://recipereborn.com',
     eas: {
       projectId: process.env.EXPO_PUBLIC_EAS_PROJECT_ID || '56cc462a-d0a6-4cc7-8ca8-907bcb76f2fd',

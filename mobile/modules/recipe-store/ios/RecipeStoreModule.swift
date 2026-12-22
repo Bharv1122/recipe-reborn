@@ -25,6 +25,14 @@ public class RecipeStoreModule: Module {
     OnStopObserving { self.listener?.cancel() }
     OnDestroy { self.listener?.cancel() }
 
+    AsyncFunction("environment") { () async throws -> String in
+      guard case .verified(let app) = try await StoreKit.AppTransaction.shared,
+            app.bundleID == Bundle.main.bundleIdentifier else { throw StoreFailure.invalid }
+      if app.environment == .production { return "Production" }
+      if app.environment == .sandbox { return "Sandbox" }
+      throw StoreFailure.unavailable
+    }
+
     AsyncFunction("plans") { () async throws -> [[String: Any]] in
       var result: [[String: Any]] = []
       for product in try await Product.products(for: products) {

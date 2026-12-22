@@ -4,9 +4,9 @@ This is an unreleased billing candidate based on e7d218b. It supersedes the exis
 
 ## Catalog
 
-Both US products are in Recipe Reborn Premium. The monthly ID is com.recipereborn.app.premium.monthly and the annual ID is com.recipereborn.app.premium.yearly. The US prices match the website at $9.99 monthly and $99 annually up front. Apple shows the first week free on each, with no offer end date. Only the US is enabled for sale. Both products give identical access. Align their service levels in App Store Connect before submission and check switching in sandbox. Avoid enabling the separate 12-month installment option.
+Both US products are in Recipe Reborn Premium. The monthly ID is com.recipereborn.app.premium.monthly and the annual ID is com.recipereborn.app.premium.yearly. The US prices match the website at $9.99 monthly and $99 annually up front. Apple shows the first week free on each, with no offer end date. Only the US is enabled for sale. Both products give identical access. Both are at level 1. Review notes for each plan were saved and verified after reload. Check switching in sandbox. Avoid enabling the separate 12-month installment option.
 
-The account holder needs to update legal entity information, review and sign the Paid Apps Agreement, and resolve any outstanding bank or tax requirements in Apple Business.
+Apple shows the Paid Apps Agreement, payout account and W-9 as Active. The products are still in Prepare for Submission.
 
 ## Staging
 
@@ -17,10 +17,10 @@ The account holder needs to update legal entity information, review and sign the
 
 ## Release gates
 
-Use separate production secrets, database and production notifications. The current server intentionally accepts one environment per deployment. Before review, implement and test isolated routing for Apple review sandbox purchases in the release binary. Never enable sandbox receipts against live account balances. Confirm that web billing remains independent. Test a restore after relaunch and verify storefront prices before attaching both products to the new version.
+Use separate production secrets, database and production notifications. Each server accepts one environment. Set EXPO_PUBLIC_SANDBOX_API_BASE_URL to a distinct HTTPS sandbox origin in the production iOS build profile. Use separate signing secrets for mobile sessions and separate databases. Set EXPO_PUBLIC_API_BASE_URL to the live API. The signed StoreKit app transaction selects the server before login and partitions local credentials and SQLite. Verify on TestFlight and with production StoreKit before release. Check the failure and retry screen when Apple cannot verify the installation. Never enable sandbox receipts against live account balances. Confirm that web billing remains independent. Test a restore after relaunch and verify storefront prices before attaching both products to the new version.
 
 Capture subscription review screenshots and a real-device recording on the current iOS release showing launch, sign-up, login, paid access, recipe creation and saving, reporting, restore and disposable account deletion. Omit passwords and personal details. Replace build 34's existing-access-only notes and reply to the original review case with verified instructions and a working reviewer account. Publish the promotion only after the download link and trial work.
 
 ## Local evidence
 
-Server and mobile TypeScript checks, mock subscription tests, the existing consumption-only scan, Swift syntax parsing and the Expo iOS JavaScript export passed. No Xcode compilation, live database migration, sandbox charge, production deployment or App Review submission is represented by those checks.
+Server and mobile TypeScript checks, mock subscription tests, the existing consumption-only scan, simulated routing isolation, signup, reporting, URL checks, Swift syntax parsing and the Expo iOS JavaScript export passed. No Xcode compilation, live database migration, sandbox charge, production deployment or App Review submission is represented by those checks.
