@@ -22,6 +22,7 @@ import { type FreshNutritionEstimate } from './nutrition-comparison';
 import { detectAdditives, type DetectedAdditive } from '@/lib/additives';
 import { EXAMPLE_LABEL } from '@/lib/example-label';
 import type { OriginalNutrition } from '@/lib/nutrition-facts';
+import { FreeHomemadeLink } from '@/components/free-homemade-link';
 import { trackFunnelEvent } from '@/lib/funnel-analytics';
 import {
   AlertDialog,
@@ -44,7 +45,12 @@ interface Recipe {
   estimatedCostPerServing?: number;
   storeBoughtCost?: number;
   dietaryTags?: string[];
+  // 'label': the server already set the shared price for this label.
+  costBasis?: 'label';
 }
+
+// The monthly limit, as opposed to a failure: shown on the page, not as a toast.
+class RecipeLimitError extends Error {}
 
 type ImportAction =
   | { type: 'substitute'; original: string; substitute: string }
@@ -134,7 +140,9 @@ export function RecipeGenerator({ savedRecipeCount = 0, recentIngredients = [], 
   };
   const [isSaved, setIsSaved] = useState(false);
   const [savedRecipeId, setSavedRecipeId] = useState<string | null>(null);
+  const [limitMessage, setLimitMessage] = useState<string | null>(null);
   const [isCanceling, setIsCanceling] = useState(false);
+  const limitRef = useRef<HTMLElement>(null);
   const resultRef = useRef<HTMLDivElement>(null);
   const generationAbortRef = useRef<AbortController | null>(null);
   const generationIdRef = useRef<string | null>(null);
@@ -207,6 +215,12 @@ export function RecipeGenerator({ savedRecipeCount = 0, recentIngredients = [], 
     }
   }, [recipe]);
 
+  useEffect(() => {
+    if (!limitMessage) return;
+    limitRef.current?.focus({ preventScroll: true });
+    limitRef.current?.scrollIntoView({ block: 'center' });
+  }, [limitMessage]);
+
   // Nutrition belongs with a generated recipe. This is deliberately separate
   // from saving, so browsing a result never creates an unwanted saved recipe.
   useEffect(() => {
@@ -239,7 +253,7 @@ export function RecipeGenerator({ savedRecipeCount = 0, recentIngredients = [], 
   }, [recipe?.title, recipe?.freshIngredients, recipe?.instructions, recipe?.servings]);
 
   useEffect(() => {
-    if (!recipe) return;
+    if (!recipe || recipe.costBasis === 'label') return;
     const controller = new AbortController();
     let disposed = false;
     const timeout = setTimeout(() => controller.abort(), 45_000);
@@ -335,7 +349,8 @@ export function RecipeGenerator({ savedRecipeCount = 0, recentIngredients = [], 
           originalNutrition: null,
           detectedAdditives: detectAdditives(originalIngredients).map((item) => item.name),
         });
-        setRecipe(exactRecipe);
+        const priced = typeof exactRecipe.estimatedCostPerServing === 'number' && typeof exactRecipe.storeBoughtCost === 'number';
+        setRecipe(priced ? { ...exactRecipe, costBasis: 'label' } : exactRecipe);
         setIsDemoRun(false);
         setIsSaved(false);
         setSavedRecipeId(null);
@@ -385,7 +400,7 @@ export function RecipeGenerator({ savedRecipeCount = 0, recentIngredients = [], 
       if (!response.ok) {
         const data = await response.json().catch(() => null);
         if (response.status === 403 && data?.message) {
-          throw new Error(data.message);
+          throw new RecipeLimitError(data.message);
         }
         throw new Error(data?.error ?? 'Failed to generate recipe');
       }
@@ -488,14 +503,10 @@ export function RecipeGenerator({ savedRecipeCount = 0, recentIngredients = [], 
       setIsDemoRun(false);
     }
 
+    // The recipe on screen stays until its replacement is ready, so a limit,
+    // error or cancel never takes away something the user hasn't saved.
     setIsGenerating(true);
-    setIsImportedRecipe(false);
-    setImportSourceSnapshot(null);
-    setImportReviewNotes('');
-    setRecipe(null);
-    setIsSaved(false);
-    setSavedRecipeId(null);
-    setNutrition(null);
+    setLimitMessage(null);
     setShowSavePrompt(false);
 
     try {
@@ -513,13 +524,21 @@ export function RecipeGenerator({ savedRecipeCount = 0, recentIngredients = [], 
         originalNutrition: effectiveSource === 'label' && !ingredientsOverride ? originalNutrition : null,
         detectedAdditives: effectiveSource === 'label' ? detectAdditives(inputText).map(a => a.name) : [] });
       setRecipe(generatedRecipe);
-      if (dietaryRestriction) {
-        setAppliedDietaryTags((prev) => [...(prev ?? []), dietaryRestriction]);
-      }
+      setIsImportedRecipe(false);
+      setImportSourceSnapshot(null);
+      setImportReviewNotes('');
+      setIsSaved(false);
+      setSavedRecipeId(null);
+      setNutrition(null);
+      // Each customization starts again from the original ingredients, so earlier
+      // tags such as "vegan" are only true of the recipe they were made for.
+      setAppliedDietaryTags(dietaryRestriction ? [dietaryRestriction] : []);
       toast.success('Recipe generated successfully!');
       setShowSavePrompt(true);
     } catch (error: any) {
-      if (error?.name === 'AbortError') {
+      if (error instanceof RecipeLimitError) {
+        setLimitMessage(error.message);
+      } else if (error?.name === 'AbortError') {
         toast('Generation canceled. Your ingredients are still here.', { icon: '↩' });
       } else {
         console.error('Generate recipe error:', error);
@@ -535,7 +554,7 @@ export function RecipeGenerator({ savedRecipeCount = 0, recentIngredients = [], 
   };
 
   const saveRecipe = async () => {
-    if (!recipe || isLoadingNutrition || isLoadingCost || isSaving || isRegeneratingWithSubstitute || isAdaptingImport) return;
+    if (!recipe || isLoadingNutrition || isLoadingCost || isSaving || isGenerating || isExtracting || isImporting || isRegeneratingWithSubstitute || isAdaptingImport) return;
 
     setIsSaving(true);
     setShowSavePrompt(false); // Close the prompt dialog
@@ -592,16 +611,7 @@ export function RecipeGenerator({ savedRecipeCount = 0, recentIngredients = [], 
     }
 
     setIsImporting(true);
-    setIsImportedRecipe(false);
-    setImportSourceSnapshot(null);
-    setImportReviewNotes('');
-    setRecipe(null);
-    setDetectedAdditives([]);
-
-    setOriginalNutrition(null);
-    setIsSaved(false);
-    setSavedRecipeId(null);
-    setNutrition(null);
+    setLimitMessage(null);
 
     try {
       const response = await fetch('/api/import-recipe', {
@@ -614,6 +624,7 @@ export function RecipeGenerator({ savedRecipeCount = 0, recentIngredients = [], 
 
       if (!response?.ok) {
         const data = await response.json();
+        if (response.status === 403 && data?.message) throw new RecipeLimitError(data.message);
         throw new Error(data?.error ?? 'Failed to import recipe');
       }
 
@@ -629,6 +640,11 @@ export function RecipeGenerator({ savedRecipeCount = 0, recentIngredients = [], 
       setImportSourceSnapshot(structuredClone(imported));
       setIsImportedRecipe(true);
       setImportReviewNotes(data.recipe.reviewNotes || '');
+      setDetectedAdditives([]);
+      setOriginalNutrition(null);
+      setIsSaved(false);
+      setSavedRecipeId(null);
+      setNutrition(null);
       setIngredients(data.recipe.originalIngredients);
       
       // Set dietary tags if any
@@ -637,6 +653,10 @@ export function RecipeGenerator({ savedRecipeCount = 0, recentIngredients = [], 
       toast.success('Recipe imported successfully!');
       setShowSavePrompt(true); // Show save prompt after import
     } catch (error: any) {
+      if (error instanceof RecipeLimitError) {
+        setLimitMessage(error.message);
+        return;
+      }
       console.error('Import recipe error:', error);
       toast.error(error?.message || 'Failed to import recipe');
     } finally {
@@ -734,10 +754,8 @@ export function RecipeGenerator({ savedRecipeCount = 0, recentIngredients = [], 
     }
 
     setIsExtracting(true);
-    setRecipe(null);
-    setIsSaved(false);
-    setSavedRecipeId(null);
-    setNutrition(null);
+    setLimitMessage(null);
+    setShowSavePrompt(false);
     setPhotoError(null);
 
     try {
@@ -783,13 +801,19 @@ export function RecipeGenerator({ savedRecipeCount = 0, recentIngredients = [], 
             originalNutrition: data?.originalNutrition ?? null,
             detectedAdditives: detectAdditives(extractedIngredients).map(a => a.name) });
           setRecipe(generatedRecipe);
+          setIsImportedRecipe(false);
+          setImportSourceSnapshot(null);
+          setImportReviewNotes('');
+          setAppliedDietaryTags([]);
           setIsSaved(false);
           setSavedRecipeId(null);
           setNutrition(null);
           toast.success('Fresh recipe created from your photo!');
           setShowSavePrompt(true);
         } catch (genError: any) {
-          if (genError?.name === 'AbortError') {
+          if (genError instanceof RecipeLimitError) {
+            setLimitMessage(genError.message);
+          } else if (genError?.name === 'AbortError') {
             toast('Generation canceled. Your extracted ingredients are still here.', { icon: '↩' });
           } else {
             console.error('Generate recipe error:', genError);
@@ -877,6 +901,7 @@ export function RecipeGenerator({ savedRecipeCount = 0, recentIngredients = [], 
       freshIngredients: updatedIngredients,
       estimatedCostPerServing: undefined,
       storeBoughtCost: undefined,
+      costBasis: undefined,
     });
     setIsSaved(false);
     setSavedRecipeId(null);
@@ -928,6 +953,8 @@ export function RecipeGenerator({ savedRecipeCount = 0, recentIngredients = [], 
       });
 
       if (!response?.ok) {
+        const data = await response.json().catch(() => null);
+        if (response.status === 403 && data?.message) throw new RecipeLimitError(data.message);
         throw new Error('Failed to regenerate recipe with substitution');
       }
 
@@ -969,6 +996,10 @@ export function RecipeGenerator({ savedRecipeCount = 0, recentIngredients = [], 
         }
       }
     } catch (error) {
+      if (error instanceof RecipeLimitError) {
+        setLimitMessage(error.message);
+        return;
+      }
       console.error('Substitute ingredient error:', error);
       toast.error('Failed to regenerate recipe with substitution');
     } finally {
@@ -1462,7 +1493,7 @@ export function RecipeGenerator({ savedRecipeCount = 0, recentIngredients = [], 
       </Card>
 
       {/* Honest elapsed feedback with a user-controlled cancel path. */}
-      {isBusy && !recipe && (
+      {isBusy && (!recipe || isGenerating || isExtracting) && (
         <Card className="shadow-lg border-0 bg-white" role="status" aria-live="polite">
           <CardContent className="py-10">
             <div className="flex flex-col items-center text-center gap-4">
@@ -1497,6 +1528,38 @@ export function RecipeGenerator({ savedRecipeCount = 0, recentIngredients = [], 
         </Card>
       )}
 
+      {limitMessage && (
+        <section
+          ref={limitRef}
+          tabIndex={-1}
+          role="alert"
+          className="space-y-3 rounded-2xl border border-emerald-300 bg-emerald-50 p-4 focus:outline-none sm:p-5"
+        >
+          <p className="font-semibold text-emerald-950">{limitMessage}</p>
+          {recipe && !isSaved ? (
+            <p className="text-sm text-emerald-900">Your current recipe is still here. Saving it does not use another recipe.</p>
+          ) : null}
+          <div className="flex flex-col gap-2 sm:flex-row">
+            {recipe && !isSaved ? (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={saveRecipe}
+                disabled={isSaving || isLoadingNutrition || isLoadingCost}
+                className="min-h-11 border-emerald-700 text-emerald-800 hover:bg-emerald-100"
+              >
+                <Save className="mr-2 h-4 w-4" aria-hidden="true" />
+                {isSaving ? 'Saving...' : 'Save this recipe'}
+              </Button>
+            ) : null}
+            <Link href="/pricing" className="inline-flex min-h-11 items-center justify-center rounded-md bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800">
+              See Premium
+            </Link>
+          </div>
+          <FreeHomemadeLink texts={[ingredients]} />
+        </section>
+      )}
+
       {/* Recipe Display */}
       {recipe && (
         <Card
@@ -1511,7 +1574,7 @@ export function RecipeGenerator({ savedRecipeCount = 0, recentIngredients = [], 
               <Button
                 onClick={saveRecipe}
                 variant="outline"
-                disabled={isSaving || isLoadingNutrition || isLoadingCost || isRegeneratingWithSubstitute || isAdaptingImport}
+                disabled={isSaving || isGenerating || isExtracting || isImporting || isLoadingNutrition || isLoadingCost || isRegeneratingWithSubstitute || isAdaptingImport}
                 className="min-h-11 w-full border-emerald-700 text-emerald-800 hover:bg-emerald-50 focus-visible:ring-2 focus-visible:ring-emerald-700 focus-visible:ring-offset-2 sm:w-auto"
               >
                 {isSaving ? (
@@ -1586,6 +1649,10 @@ export function RecipeGenerator({ savedRecipeCount = 0, recentIngredients = [], 
             {!isImportedRecipe && <div className="pt-6 border-t">
               <h3 className="text-lg font-semibold text-gray-900 mb-4">Customize This Recipe</h3>
               
+              <p className="-mt-2 mb-4 text-sm text-gray-600">
+                Each customization makes a new recipe and uses one of your monthly recipes.
+              </p>
+
               {/* Preset Dietary Options */}
               <div className="flex flex-wrap gap-3 mb-4">
                 {dietaryButtons?.map?.((button) => (
@@ -1647,6 +1714,8 @@ export function RecipeGenerator({ savedRecipeCount = 0, recentIngredients = [], 
                 </p>
               </div>
             </div>}
+
+            {resultContext?.source === 'label' ? <FreeHomemadeLink onlyMatch texts={[recipe.title]} /> : null}
 
             <section className="rounded-xl border border-orange-200 bg-orange-50 p-4 sm:flex sm:items-center sm:justify-between sm:gap-4">
               <div>

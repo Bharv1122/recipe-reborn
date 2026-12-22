@@ -29,5 +29,7 @@ Provide a JSON response with this exact structure:
   "storeBoughtCost": 6.75
 }
 
+For the cost fields, estimate using average US grocery prices: "estimatedCostPerServing" is the cost in USD to make one serving from the fresh ingredients, and "storeBoughtCost" is the cost in USD of one serving of the equivalent store-bought/packaged product. Both must be plain numbers (not strings), rounded to 2 decimal places.
+
 Respond with raw JSON only. Do not include code blocks, markdown, or any other formatting.`;
 }
