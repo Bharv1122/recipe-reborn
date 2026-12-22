@@ -47,6 +47,17 @@
     },
     "production": {
       "autoIncrement": true
+    },
+    "ios-store": {
+      "distribution": "store",
+      "environment": "production",
+      "ios": {
+        "resourceClass": "m-medium"
+      },
+      "env": {
+        "EXPO_PUBLIC_SANDBOX_API_BASE_URL": "https://sandbox.recipereborn.com",
+        "EXPO_PUBLIC_API_BASE_URL": "https://recipereborn.com"
+      }
     }
   },
   "submit": {
@@ -69,6 +80,11 @@
         "releaseStatus": "completed",
         "applicationId": "com.recipereborn.app",
         "track": "internal"
+      }
+    },
+    "ios-store": {
+      "ios": {
+        "ascAppId": "6845185157"
       }
     }
   }

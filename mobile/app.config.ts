@@ -1,6 +1,6 @@
 import type { ExpoConfig, ConfigContext } from 'expo/config';
 
-if (process.env.EAS_BUILD_PLATFORM === 'ios' && process.env.EAS_BUILD_PROFILE === 'production' &&
+if (process.env.EAS_BUILD_PLATFORM === 'ios' && ['production', 'ios-store'].includes(process.env.EAS_BUILD_PROFILE || '') &&
     !process.env.EXPO_PUBLIC_SANDBOX_API_BASE_URL) {
   throw new Error('Set a separate sandbox API for TestFlight and App Review before building for iOS.');
 }
