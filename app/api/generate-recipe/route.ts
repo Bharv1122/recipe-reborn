@@ -12,6 +12,8 @@ import { getRequestUserId } from '@/lib/request-auth';
 import { buildIngredientReconciliationPrompt, validateIngredientReconciliation } from '@/lib/recipe-ingredient-integrity';
 import { US_COOKING_MEASURES } from '@/shared/cooking-measurements';
 import { recipeResultSchema, parseGeneratedRecipe, validateGeneratedRecipe, GenerationValidationError, generationFailureMessage } from '@/lib/recipe-generation-validation';
+import { additivePromptRule } from '@/lib/label-additive-guard';
+import { stableLabelCosts } from '@/lib/label-cost';
 import { withRequestDeadline } from '@/lib/request-deadline';
 import { GenerationServiceUnavailable, generationRetryDelay, waitForGenerationRetry } from '@/lib/generation-provider-retry';
 
@@ -307,6 +309,13 @@ The legacy field name "freshIngredients" means the COMPLETE recipe ingredient li
 
     if (measurementSystem.data === 'us') prompt += `\n\nCOOKING MEASUREMENT REQUIREMENTS:\n${US_COOKING_MEASURES}`;
 
+    // Label recipes must not add back what the label was flagged for. A swap the
+    // user chose, or an item named in their own request, is left alone.
+    const labelText = typeof ingredients === 'string' && !isSubstitutionRegeneration
+      && !['dish', 'random', 'pantry'].includes(source) ? ingredients : undefined;
+    const labelRequest = typeof dietaryRestriction === 'string' ? dietaryRestriction : undefined;
+    if (labelText) prompt += additivePromptRule(labelText, labelRequest);
+
     // Apply the user's saved food preferences to every generation variant
     const prefLines: string[] = [];
     if (user.allergies.length > 0) {
@@ -464,7 +473,7 @@ The legacy field name "freshIngredients" means the COMPLETE recipe ingredient li
       }
     };
 
-    const constraints = { us: measurementSystem.data === 'us', allergies: user.allergies, dislikes: user.dislikedIngredients };
+    const constraints = { us: measurementSystem.data === 'us', allergies: user.allergies, dislikes: user.dislikedIngredients, label: labelText, labelRequest };
     const checkCandidate = async (content: string, finishReason: string | null) => {
       const recipe = parseGeneratedRecipe(content, finishReason, constraints);
       if (source === 'pantry') recipe.freshIngredients = await reconcilePantryIngredients(recipe);
@@ -531,13 +540,21 @@ The legacy field name "freshIngredients" means the COMPLETE recipe ingredient li
                     catch (firstError) {
                       if (!(firstError instanceof GenerationValidationError)) throw firstError;
                       logServerError('generation_repair_started', undefined, { reason: firstError.reason, fields: firstError.fields.join(',') });
-                      const repaired = await repairCandidate(buffer, firstError.reason);
+                      const repaired = await repairCandidate(buffer, firstError.reason === 'additive'
+                        ? `these flagged additives were added back, possibly under another name or inside a cured meat or packaged product: ${firstError.fields.join(', ')}`
+                        : firstError.reason);
                       // The repaired candidate must pass every original check;
                       // no quota is charged and no draft is sent before this.
                       finalResult = await checkCandidate(repaired.content, repaired.finishReason);
                     }
                     if (outputCanceled || request.signal.aborted || await wasGenerationCanceled(user.id, generationId.data)) {
                       throw new DOMException('Recipe generation canceled', 'AbortError');
+                    }
+                    // Same label, same price as the homepage. Saved food preferences
+                    // and customizations change the recipe, so those price themselves.
+                    if (labelText && !dietaryRestriction && user.allergies.length === 0 && user.dislikedIngredients.length === 0) {
+                      const costs = await stableLabelCosts(labelText, finalResult);
+                      if (costs) finalResult = { ...finalResult, ...costs, costBasis: 'label' };
                     }
                     const charged = await chargeGenerationSlot();
                     if (!charged) {

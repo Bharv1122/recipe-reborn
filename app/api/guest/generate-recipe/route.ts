@@ -3,7 +3,9 @@ import { MODEL_SMART } from '@/lib/ai';
 import { recipeChat, canRetryRecipeAI, BackupTransportError, ProviderConnectionError } from '@/lib/ai-provider';
 import { extractJsonPayload } from '@/lib/ai-json';
 import { RequestDeadlineError, withRequestDeadline } from '@/lib/request-deadline';
-import { checkGuestLimit } from '@/lib/guest-rate-limit';
+import { additivePromptRule, additivesAddedBack } from '@/lib/label-additive-guard';
+import { stableLabelCosts } from '@/lib/label-cost';
+import { checkGuestLimit, peekGuestLimit } from '@/lib/guest-rate-limit';
 import { getClientIp } from '@/lib/rate-limit';
 import {
   createGuestRecipeHandoff,
@@ -56,11 +58,21 @@ function parseRecipe(content: string): GuestRecipe {
   return JSON.parse(extractJsonPayload(content));
 }
 
-function recipeQualityIssues(recipe: GuestRecipe): string[] {
+function recipeQualityIssues(recipe: GuestRecipe, label: string): string[] {
   const ingredients = Array.isArray(recipe.freshIngredients)
     ? recipe.freshIngredients.filter((item): item is string => typeof item === 'string')
     : [];
   const issues: string[] = [];
+
+  const addedBack = additivesAddedBack(label, {
+    freshIngredients: ingredients,
+    instructions: Array.isArray(recipe.instructions)
+      ? recipe.instructions.filter((item): item is string => typeof item === 'string')
+      : [],
+  });
+  if (addedBack.length > 0) {
+    issues.push(`These flagged additives were added back, possibly under another name or inside a cured meat or packaged product: ${addedBack.join(', ')}. Remove them everywhere.`);
+  }
 
   if (typeof recipe.title !== 'string' || !recipe.title.trim()) {
     issues.push('The recipe needs a recognizable title.');
@@ -88,6 +100,13 @@ function recipeQualityIssues(recipe: GuestRecipe): string[] {
   }
 
   return issues;
+}
+
+// How many free previews this visitor has left. Reads only; never spends one.
+export async function GET(request: NextRequest) {
+  return NextResponse.json(await peekGuestLimit(getClientIp(request)), {
+    headers: { 'Cache-Control': 'no-store' },
+  });
 }
 
 // Anonymous "try it free" recipe generation. No auth. Hard IP rate limit.
@@ -147,7 +166,7 @@ Provide a JSON response with this exact structure:
 
 For the cost fields, estimate using average US grocery prices: "estimatedCostPerServing" is the cost in USD to make one serving from the fresh ingredients, and "storeBoughtCost" is the cost in USD of one serving of the equivalent store-bought/packaged product. Both must be plain numbers (not strings), rounded to 2 decimal places.
 
-Respond with raw JSON only. Do not include code blocks, markdown, or any other formatting.`;
+Respond with raw JSON only. Do not include code blocks, markdown, or any other formatting.${additivePromptRule(ingredients)}`;
 
     // One deadline covers every model call below; the handoff write runs after it.
     const recipe = await withRequestDeadline(request.signal, GUEST_DEADLINE_MS, async (signal) => {
@@ -227,7 +246,7 @@ Respond with raw JSON only. Do not include code blocks, markdown, or any other f
         }
       }
 
-      const qualityIssues = recipeQualityIssues(draft);
+      const qualityIssues = recipeQualityIssues(draft, ingredients);
       if (qualityIssues.length > 0) {
         const repairResponse = await ask([
           { role: 'user', content: prompt },
@@ -248,7 +267,7 @@ Respond with raw JSON only. Do not include code blocks, markdown, or any other f
         if (isUnsafeStop(repairData) || repairedContent === null) throw new GuestRecipeError('Could not build a fully fresh recipe — try another ingredient list.');
         draft = parseRecipe(repairedContent);
 
-        const remainingIssues = recipeQualityIssues(draft);
+        const remainingIssues = recipeQualityIssues(draft, ingredients);
         if (remainingIssues.length > 0) {
           console.error('Guest generation failed quality checks:', remainingIssues);
           throw new GuestRecipeError('Could not build a fully fresh recipe — try another ingredient list.');
@@ -264,13 +283,17 @@ Respond with raw JSON only. Do not include code blocks, markdown, or any other f
       throw new GuestRecipeError('Could not build a complete recipe — try another ingredient list.');
     }
 
+    // Same label, same price here and in the signed-in generator.
+    const costs = await stableLabelCosts(ingredients, validatedRecipe.data);
+    const pricedRecipe = costs ? { ...validatedRecipe.data, ...costs } : validatedRecipe.data;
+
     const handoff = await createGuestRecipeHandoff({
       originalIngredients: ingredients,
-      recipe: validatedRecipe.data,
+      recipe: pricedRecipe,
     });
 
     return NextResponse.json({
-      recipe: validatedRecipe.data,
+      recipe: pricedRecipe,
       remaining: limit.remaining,
       handoffToken: handoff.token,
       handoffExpiresAt: handoff.expiresAt.toISOString(),
