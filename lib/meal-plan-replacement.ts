@@ -1,3 +1,4 @@
+import { type DishIdentity, identifyDish, previousDish, titlesDescribeSameMeal, varietyInstruction } from './recipe-variety';
 import { recipeChat } from './ai-provider';
 import { MODEL_FAST, MODEL_SMART } from './ai';
 import { US_COOKING_MEASURES } from '../shared/cooking-measurements';
@@ -9,6 +10,7 @@ import { blockedIngredientInstruction, MealPlanProviderError } from './meal-plan
 // One-meal AI replacement shared by saved plans and unsaved previews, so both
 // use the same prompt rules, model order, and validation.
 export type ReplacementRequest = {
+  recentRecipes?: DishIdentity[];
   day: DayName; mealType: MealType; servings: number;
   allergies: string[]; dislikedIngredients: string[];
   dietaryPreferences: string[]; preferredIngredients: string[]; excludedTitles: string[];
@@ -30,6 +32,7 @@ function parseMealObject(content: string): unknown {
 /** Returns a validated meal, or null when no safe, new recipe was produced. Provider failures throw. */
 export async function generateMealReplacement(request: ReplacementRequest & { signal: AbortSignal }): Promise<ValidatedMeal | null> {
   const constraints = [
+    varietyInstruction(request.recentRecipes ?? []),
     request.allergies.length ? `Never use these allergens or their derivatives: ${request.allergies.join(', ')}.` : '',
     request.dislikedIngredients.length ? `Do not use these disliked ingredients: ${request.dislikedIngredients.join(', ')}.` : '',
     request.preferredIngredients.length ? `When practical, favor these liked ingredients without overriding exclusions: ${request.preferredIngredients.join(', ')}.` : '',
@@ -44,7 +47,7 @@ ${INGREDIENT_QUANTITY_RULES} ${MEAL_PORTION_RULES} Amounts cover all ${request.s
 Use ordinary basic ingredients and cooking steps. Do not rely on boxed mixes, seasoning packets, canned soup, jarred meal sauces, frozen meals, rotisserie chicken, ready-made dough, or other prepared shortcuts.
 
 Return only one JSON object with title, ingredients (measured string array), instructions, prepTime, cookTime, servings, dietaryTags, and estimatedCalories.`;
-  const excluded = new Set(request.excludedTitles.map(mealTitleKey));
+
   let repair = '';
 
   for (const model of [MODEL_FAST, MODEL_SMART]) {
@@ -73,7 +76,7 @@ Return only one JSON object with title, ingredients (measured string array), ins
         servings: request.servings, allergies: request.allergies, dislikedIngredients: request.dislikedIngredients,
         usMeasures: true, day: request.day, mealType: request.mealType,
       });
-      if (validation.success && !excluded.has(mealTitleKey(validation.meal.title))) return validation.meal;
+      if (validation.success && !request.excludedTitles.some(title => titlesDescribeSameMeal(title, validation.meal.title)) && !previousDish(request.recentRecipes ?? [], identifyDish(validation.meal))) return validation.meal;
       if (!validation.success && validation.error.code === 'portion_mismatch') repair = `\nCorrect the previous portion error: ${validation.error.message}`;
     } catch {
       // A malformed or unsafe answer is rejected before any database write.

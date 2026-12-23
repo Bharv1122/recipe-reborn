@@ -26,7 +26,7 @@ async function main() {
       const user = await tx.user.create({ data: { name: 'Rollback-only meal preview test' } });
       const settings: GeneratePlanOptions = { weekStartDate: '2026-10-05', mealTypes: ['dinner'], servings: 2, allergies: [], dislikedIngredients: [], dietaryPreferences: [] };
       const meals: ValidatedDayPlan[] = DAYS.map(day => ({ day, meals: { breakfast: undefined, lunch: undefined, snack: undefined,
-        dinner: { title: `${day} carrot rice`, ingredients: ['1 cup rice', '2 carrots'], instructions: 'Cook rice in water for 20 minutes. Steam the carrots until tender and serve.', servings: 2, prepTime: '5 min', cookTime: '20 min', dietaryTags: [], estimatedCalories: 300 } } }));
+        dinner: { title: ['Cumin rice', 'Basil pilaf', 'Carrot fritters', 'Potato soup', 'Bean tacos', 'Zucchini stew', 'Cabbage rolls'][DAYS.indexOf(day)], ingredients: ['1 cup rice', '2 carrots'], instructions: `On ${day}, cook rice in water for 20 minutes. Steam the carrots until tender and serve.`, servings: 2, prepTime: '5 min', cookTime: '20 min', dietaryTags: [], estimatedCalories: 300 } } }));
       // Nested service transactions share this outer rollback boundary.
       const deps = { db: { ...tx, $transaction: async (fn: (client: typeof tx) => unknown) => fn(tx) } as unknown as typeof prisma };
       const id = await reserveMealPlanDraft(user.id, settings, 2, deps);

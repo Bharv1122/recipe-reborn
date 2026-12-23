@@ -40,6 +40,7 @@ model Session {
 }
 
 model User {
+  recentRecipes Json @default("[]")
   id            String    @id @default(cuid())
   name          String?
   email         String?   @unique
@@ -431,4 +432,11 @@ model MealPlanDraft {
   user        User @relation(fields: [userId], references: [id], onDelete: Cascade)
   @@index([userId, createdAt])
   @@index([expiresAt])
+}
+
+
+// A spent gift stays spent even if its recipient later deletes their account.
+model LifetimePremiumGift {
+  codeHash   String    @id
+  redeemedAt DateTime?
 }

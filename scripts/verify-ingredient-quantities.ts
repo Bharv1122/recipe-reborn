@@ -45,7 +45,7 @@ async function withProvider(reply: (call: Call, index: number) => unknown, check
 const titles = ['Chicken rice bowl', 'Lentil tomato stew', 'Turkey sweet potato skillet', 'Ginger tofu stir fry',
   'Pork green bean supper', 'Black bean stuffed peppers', 'Beef mushroom barley soup'];
 const meal = (title: string, ingredients = ['4 oz chicken breast', '1 cup cooked brown rice (from 1/3 cup dry)', '1 cup broccoli', 'Salt to taste']) => ({
-  title, ingredients, instructions: 'Season and cook the chicken. Steam the broccoli and serve over the rice.',
+  title, ingredients, instructions: `Season and cook the chicken. Steam the broccoli and serve over the rice. Plate as ${title}.`,
   prepTime: '5 min', cookTime: '20 min', servings: 1, dietaryTags: [], estimatedCalories: 450,
 });
 const onePerson = { weekStartDate: '2026-10-05', dietaryPreferences: [], mealTypes: ['dinner' as const], servings: 1, allergies: [], dislikedIngredients: [] };

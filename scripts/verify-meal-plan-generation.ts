@@ -1,3 +1,4 @@
+import { identifyDish } from '../lib/recipe-variety';
 import assert from 'node:assert/strict';
 import { US_COOKING_MEASURES } from '../shared/cooking-measurements';
 import { AI_CHAT_URL, MODEL_FAST, MODEL_SMART } from '../lib/ai';
@@ -21,7 +22,7 @@ const titles = [
 function meal(title: string) {
   return {
     title, ingredients: ['1 cup brown rice', '2 cups broccoli', '1 tablespoon olive oil'],
-    instructions: 'Cook the rice. Steam broccoli until tender and combine with olive oil.',
+    instructions: `Cook the rice. Steam broccoli until tender and combine with olive oil. Plate as ${title}.`,
     prepTime: '5 min', cookTime: '25 min', servings: 2,
     dietaryTags: [], estimatedCalories: 450,
   };
@@ -124,6 +125,17 @@ async function main() {
     assert.equal(calls.length, 1);
     assert.equal(calls[0].kind, 'plan');
   }));
+
+  await test('A dish from a previous generation is replaced before the plan is returned', () => withModel(
+    call => call.kind === 'plan' ? completion(validPlan()) : completion(meal('Herbed pumpkin polenta')),
+    async calls => {
+      const recent = identifyDish(meal(titles[0]));
+      const result = await generateValidatedPlan({ ...options, recentRecipes: [recent] });
+      assert.equal(result.plan[0].meals.dinner?.title, 'Herbed pumpkin polenta');
+      assert.equal(calls.length, 2);
+      assert.ok(calls.every(call => call.prompt.includes(recent.title)));
+    },
+  ));
 
   const brokenRepairs: Array<[string, () => Response]> = [
     ['malformed replacement JSON', () => contentCompletion('{"title":"Incomplete",')],
@@ -383,7 +395,7 @@ async function main() {
 
   await test('Olives dislike: repeated olive oil repairs see the rejected lines and the dislike stays enforced', async () => {
     const oliveOptions: Options = { ...options, dislikedIngredients: ['Olives'] };
-    const withOil = (title: string, oil: string) => ({ ...meal(title), ingredients: ['1 cup brown rice', '2 cups broccoli', oil], instructions: 'Cook the rice. Steam broccoli and toss with the oil.' });
+    const withOil = (title: string, oil: string) => ({ ...meal(title), ingredients: ['1 cup brown rice', '2 cups broccoli', oil], instructions: `Cook the rice. Steam broccoli and toss with the oil. Plate as ${title}.` });
     const oliveDays: DayName[] = ['monday', 'tuesday', 'thursday', 'saturday', 'sunday'];
     const fastTitles = ['Herb chicken orzo', 'Paprika pork rice', 'Lentil carrot pie', 'Beef zucchini kebabs', 'Turkey potato tray'];
     const smartTitles = ['Squash risotto', 'Cabbage chickpea skillet', 'White bean cabbage skillet', 'Quinoa pumpkin bake', 'Lemon chickpea salad'];

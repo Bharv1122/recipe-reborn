@@ -1,3 +1,4 @@
+import { recentDishes, recordDishes, RecipeVarietyConflict } from '@/lib/recipe-variety-store';
 import { randomUUID } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
@@ -45,11 +46,13 @@ export async function POST(request: Request, props: { params: Promise<{ id: stri
 
     const aiLimit = await limitAiRequest(userId);
     if (aiLimit) return aiLimit;
+    const recentRecipes = await recentDishes(userId);
     const meal = await withRequestDeadline(request.signal, 50_000, (signal) => generateMealReplacement({
       day: entry.day as DayName,
       mealType: entry.mealType as MealType,
       servings: entry.servings,
       ...settings,
+      recentRecipes,
       excludedTitles: titles.map(({ recipe }) => recipe.title),
       preferredIngredients: user.likedIngredients,
       signal,
@@ -63,12 +66,13 @@ export async function POST(request: Request, props: { params: Promise<{ id: stri
       // Account exclusions can change while the model runs. Lock and recheck
       // them before writing so a newly added allergy cannot be missed.
       const [currentProfile] = await tx.$queryRaw<Array<{ allergies: string[]; dislikedIngredients: string[] }>>`
-        SELECT allergies, "dislikedIngredients" FROM "User" WHERE id = ${userId} FOR SHARE`;
+        SELECT allergies, "dislikedIngredients" FROM "User" WHERE id = ${userId} FOR UPDATE`;
       const currentSettings = currentProfile && replacementSettings(plan.generationSettings, currentProfile);
       if (!currentSettings || !validateMeal({ ...meal, ingredients: meal.ingredients }, {
         ...currentSettings, servings: entry.servings, day: entry.day as DayName,
         mealType: entry.mealType as MealType, usMeasures: true,
       }).success) throw new ReplacementConflictError();
+      await recordDishes(tx, userId, [meal]);
       await tx.recipe.create({
         data: {
           id: newRecipeId,
@@ -96,6 +100,7 @@ export async function POST(request: Request, props: { params: Promise<{ id: stri
 
     return NextResponse.json({ entry: updatedEntry });
   } catch (error) {
+    if (error instanceof RecipeVarietyConflict) return NextResponse.json({ error: error.message }, { status: 409 });
     if (error instanceof ReplacementConflictError) return NextResponse.json({ error: 'Your meal or food preferences changed. Your current meal was kept; please try again.' }, { status: 409 });
     if (error instanceof RequestDeadlineError) return NextResponse.json({ error: error.message }, { status: 504 });
     console.error('[meal-replacement] failed', { kind: error instanceof Error ? error.name : 'Unknown' });

@@ -12,6 +12,7 @@ async function main() {
     '@/lib/request-auth': `export const getRequestUserId=async()=>global.replaceQA.owner;`,
     '@/lib/entitlement': `export const ENTITLEMENT_SELECT={}; export const hasPremiumAccess=()=>true; export const premiumRequiredMessage=()=>'';`,
     '@/lib/ai-rate-limit': `export const limitAiRequest=async()=>null;`,
+    '@/lib/recipe-variety-store': `export class RecipeVarietyConflict extends Error {}; export const recentDishes=async()=>[]; export const recordDishes=async()=>{};`,
     '@/lib/db': `export const prisma={
       user:{findUnique:async()=>({...global.replaceQA.profile,likedIngredients:[]})},
       mealPlanRecipe:{findFirst:async()=>({id:'entry',recipeId:'old',day:'monday',mealType:'dinner',servings:2}),findMany:async()=>[{recipe:{title:'Old meal'}}]},
