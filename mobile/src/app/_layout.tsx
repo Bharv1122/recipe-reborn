@@ -33,20 +33,26 @@ function SessionRouter() {
 }
 
 export default function RootLayout() {
-  const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading');
+  const [state, setState] = useState<'loading' | 'ready' | 'failed' | 'missing' | 'refreshing'>('loading');
   useEffect(() => {
     if (state !== 'loading') return;
     let active = true;
     selectStoreEnvironment().then(
       () => { if (active) setState('ready'); },
-      () => { if (active) setState('failed'); },
+      (error) => { if (active) setState(error?.message === 'Store module missing' ? 'missing' : 'failed'); },
     );
     return () => { active = false; };
   }, [state]);
   if (state !== 'ready') return (
     <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 }}>
-      {state === 'loading' ? <ActivityIndicator /> : <>
-        <Text>Could not verify this installation with Apple. Check your connection and try again.</Text>
+      {state === 'loading' || state === 'refreshing' ? <ActivityIndicator /> : state === 'missing' ? (
+        <Text>Apple verification is missing from this build. Please update Recipe Reborn or report this in TestFlight.</Text>
+      ) : <>
+        <Text>Could not verify this installation with Apple. Check your connection and try again. You can also ask Apple to refresh verification. Apple may ask you to sign in.</Text>
+        <Button title="Verify again with Apple" onPress={() => {
+          setState('refreshing');
+          selectStoreEnvironment(true).then(() => setState('ready'), () => setState('failed'));
+        }} />
         <Button title="Try again" onPress={() => setState('loading')} />
       </>}
     </View>

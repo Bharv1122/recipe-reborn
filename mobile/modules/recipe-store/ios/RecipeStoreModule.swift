@@ -5,6 +5,15 @@ import StoreKit
 private let products = ["com.recipereborn.app.premium.monthly", "com.recipereborn.app.premium.yearly"]
 private enum StoreFailure: Error { case invalid, unavailable }
 
+private func verifiedEnvironment(_ result: VerificationResult<StoreKit.AppTransaction>) throws -> String {
+  guard case .verified(let app) = result, app.bundleID == Bundle.main.bundleIdentifier else {
+    throw StoreFailure.invalid
+  }
+  if app.environment == .production { return "Production" }
+  if app.environment == .sandbox { return "Sandbox" }
+  throw StoreFailure.unavailable
+}
+
 public class RecipeStoreModule: Module {
   private var listener: Task<Void, Never>?
 
@@ -26,11 +35,14 @@ public class RecipeStoreModule: Module {
     OnDestroy { self.listener?.cancel() }
 
     AsyncFunction("environment") { () async throws -> String in
-      guard case .verified(let app) = try await StoreKit.AppTransaction.shared,
-            app.bundleID == Bundle.main.bundleIdentifier else { throw StoreFailure.invalid }
-      if app.environment == .production { return "Production" }
-      if app.environment == .sandbox { return "Sandbox" }
-      throw StoreFailure.unavailable
+      let result = try await StoreKit.AppTransaction.shared
+      return try verifiedEnvironment(result)
+    }
+
+    // Only invoked by the user's explicit verification button. May show an Apple sign-in sheet.
+    AsyncFunction("refreshEnvironment") { () async throws -> String in
+      let result = try await StoreKit.AppTransaction.refresh()
+      return try verifiedEnvironment(result)
     }
 
     AsyncFunction("plans") { () async throws -> [[String: Any]] in

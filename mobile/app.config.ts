@@ -18,10 +18,11 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   icon: './assets/images/recipe-reborn-icon.png',
   ios: {
     supportsTablet: false,
-    buildNumber: '35',
+    buildNumber: '36',
     bundleIdentifier: process.env.EXPO_IOS_BUNDLE_IDENTIFIER || 'com.recipereborn.app',
     associatedDomains: ['applinks:recipereborn.com'],
     infoPlist: {
+      ITSAppUsesNonExemptEncryption: false,
       NSCameraUsageDescription: 'Scan food labels and barcodes, or photograph your pantry for recipe suggestions.',
       NSPhotoLibraryUsageDescription: 'Choose food-label or pantry photos to analyze in Recipe Reborn.',
     },
