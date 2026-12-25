@@ -23,7 +23,7 @@ export default function DeleteAccountScreen() {
       finally { await signOut(); }
     } catch (value) {
       if (accountDeleted) {
-        Alert.alert('Account deleted', 'Your online account was deleted, but this phone could not finish clearing local data. Clear Recipe Reborn storage in Android settings, or remove the app from this device.');
+        Alert.alert('Account deleted', 'Your online account was deleted, but this phone could not finish clearing local data. Remove the app from this device to finish clearing it.');
       } else {
         setError(value instanceof Error ? value.message : 'Could not delete the account.');
       }
