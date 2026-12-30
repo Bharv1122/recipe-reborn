@@ -84,3 +84,14 @@ export async function checkGuestLimit(
     return { allowed: false, remaining: 0, limit: GUEST_LIMIT, reason: 'global' };
   }
 }
+
+/** Previews left for this visitor, without using one. Null when it can't be read. */
+export async function peekGuestLimit(ip: string): Promise<{ remaining: number | null; limit: number }> {
+  try {
+    const row = await prisma.guestUsage.findUnique({ where: { ipHash: bucketKey(ip, 'scan') } });
+    const used = row && row.windowEnd >= new Date() ? row.count : 0;
+    return { remaining: Math.max(0, GUEST_LIMIT - used), limit: GUEST_LIMIT };
+  } catch {
+    return { remaining: null, limit: GUEST_LIMIT };
+  }
+}

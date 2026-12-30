@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
@@ -18,6 +18,7 @@ import { EXAMPLE_LABEL as EXAMPLE } from '@/lib/example-label';
 import { downscaleImage } from '@/lib/downscale-image';
 import { TransformProgress } from './transform-progress';
 import { GuestRecipeResult, GuestCostComparison, type GuestRecipe } from './guest-recipe-result';
+import { FreeHomemadeLink } from '@/components/free-homemade-link';
 import { trackFunnelEvent } from '@/lib/funnel-analytics';
 
 
@@ -31,7 +32,24 @@ export function GuestScan() {
   const [scanning, setScanning] = useState(false);
   const [scanError, setScanError] = useState<string | null>(null);
   const [scannedProduct, setScannedProduct] = useState<string | null>(null);
+  const [previews, setPreviews] = useState<{ remaining: number; limit: number } | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const loadPreviews = async () => {
+    try {
+      const res = await fetch('/api/guest/generate-recipe');
+      const data = await res.json();
+      setPreviews(res.ok && typeof data?.remaining === 'number' ? data : null);
+    } catch {
+      setPreviews(null); // Only a hint; the server still enforces the limit.
+    }
+  };
+
+  // Wait until someone starts a label, so plain page views cost no lookup.
+  const hasInput = Boolean(ingredients.trim());
+  useEffect(() => {
+    if (hasInput) void loadPreviews();
+  }, [hasInput]);
 
   // Photo -> ingredient text. We stop here rather than chaining straight into
   // generation: showing what we read off the label is fast proof the camera
@@ -106,6 +124,7 @@ export function GuestScan() {
     } catch {
       setWallMessage('Something went wrong — please try again.');
     } finally {
+      void loadPreviews();
       setLoading(false);
     }
   };
@@ -223,6 +242,12 @@ export function GuestScan() {
             )}
           </Button>
 
+          {previews && !loading && (
+            <p className="mt-2 text-center text-sm text-gray-600">
+              {previews.remaining} of {previews.limit} free previews left today
+            </p>
+          )}
+
           {/* The additive scan is instant and local, so it lands here while the
               recipe is still generating instead of after it. */}
           {loading && <TransformProgress additives={additives} />}
@@ -230,6 +255,7 @@ export function GuestScan() {
           {wallMessage && (
             <div className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-center space-y-3">
               <p className="text-sm text-emerald-800">{wallMessage}</p>
+              <FreeHomemadeLink texts={[scannedProduct, ingredients]} />
               <Link href="/signup?unlock=1" onClick={stashIngredientsForSignup}>
                 <Button className="bg-emerald-600 hover:bg-emerald-700 text-white">
                   Sign Up Free
@@ -288,6 +314,7 @@ export function GuestScan() {
 
           <GuestCostComparison recipe={recipe} />
           <GuestRecipeResult recipe={recipe} />
+          <FreeHomemadeLink onlyMatch texts={[recipe.title, scannedProduct]} />
 
           <div className="rounded-xl border-2 border-emerald-300 bg-emerald-50 p-5 text-center space-y-3">
             <p className="font-semibold text-gray-900">

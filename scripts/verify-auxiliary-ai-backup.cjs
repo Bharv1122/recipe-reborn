@@ -13,7 +13,7 @@ const mocks = {
   '@/lib/request-auth': `export async function getRequestUserId() { return 'synthetic'; }`,
   '@/lib/rate-limit': `export async function rateLimit() { return { success: true }; } export function getClientIp() { return '203.0.113.9'; }`,
   '@/lib/ai-rate-limit': `export async function limitAiRequest() { return null; }`,
-  '@/lib/guest-rate-limit': `export async function checkGuestLimit() { return { allowed: true, remaining: 2 }; }`,
+  '@/lib/guest-rate-limit': `export async function checkGuestLimit() { return { allowed: true, remaining: 2 }; } export async function peekGuestLimit() { return { remaining: 2, limit: 3 }; }`,
   '@/lib/guest-recipe-handoff': `export const guestRecipeHandoffRecipeSchema = { safeParse: data => ({ success: true, data }) };
     export async function createGuestRecipeHandoff() { globalThis.auxQA.writes++; return { token: 'synthetic-token', expiresAt: new Date() }; }`,
   '@/lib/usda': `export async function lookupNutrients() { return null; }`,
