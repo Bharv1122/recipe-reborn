@@ -1,3 +1,6 @@
+import { effectivePlan } from '@/lib/apple-access';
+import { recordDishes, recentDishes, RecipeVarietyConflict } from '@/lib/recipe-variety-store';
+import { previousDish, identifyDish, varietyInstruction } from '@/lib/recipe-variety';
 import { recipeChat, canRetryRecipeAI } from '@/lib/ai-provider';
 import { labelRecipePrompt } from '@/lib/label-recipe-prompt';
 import { NextRequest, NextResponse } from 'next/server';
@@ -67,11 +70,11 @@ export async function POST(request: NextRequest) {
     }
 
     // Get user with subscription info
-    const user = await prisma.user.findUnique({
+    const rawPlan = await prisma.user.findUnique({
       where: { id: userId },
       select: {
         id: true,
-        subscriptionTier: true,
+        appleFreeTrial: true, appleExpiresAt: true, subscriptionTier: true,
         subscriptionStatus: true,
         generationCount: true,
         lastGenerationReset: true,
@@ -83,6 +86,7 @@ export async function POST(request: NextRequest) {
         currentPeriodEnd: true,
       },
     });
+    const user = rawPlan ? effectivePlan(rawPlan) : null;
 
     if (!user) {
       return NextResponse.json({ error: 'User not found' }, { status: 404 });
@@ -180,6 +184,8 @@ export async function POST(request: NextRequest) {
     };
 
     // Construct the prompt based on the type of request
+    const randomGeneration = source === 'random' && !(isSubstitutionRegeneration && originalRecipe && substitution);
+    const history = randomGeneration ? await recentDishes(user.id) : [];
     let prompt = '';
     if (isSubstitutionRegeneration && originalRecipe && substitution) {
       // Handle ingredient substitution regeneration
@@ -240,7 +246,7 @@ Provide a JSON response with this exact structure:
 
 Respond with raw JSON only. Do not include code blocks, markdown, or any other formatting.`;
     } else if (source === 'random') {
-      prompt = `You are a professional chef. Surprise the user with one random, practical, delicious home-cooking recipe.
+      prompt = `You are a professional chef. Surprise the user with one random, practical, delicious home-cooking recipe. ${varietyInstruction(history)}
 ${dietaryRestriction ? `Additional dietary request: ${dietaryRestriction}` : ''}
 
 Choose a specific dish, include measured ingredient quantities, and provide clear step-by-step instructions. Do not ask a follow-up question.
@@ -477,7 +483,11 @@ The legacy field name "freshIngredients" means the COMPLETE recipe ingredient li
     const checkCandidate = async (content: string, finishReason: string | null) => {
       const recipe = parseGeneratedRecipe(content, finishReason, constraints);
       if (source === 'pantry') recipe.freshIngredients = await reconcilePantryIngredients(recipe);
-      return validateGeneratedRecipe(recipe, constraints);
+      const result = validateGeneratedRecipe(recipe, constraints);
+      if (randomGeneration && previousDish(history, identifyDish({ ...result, ingredients: result.freshIngredients }))) {
+        throw new GenerationValidationError('recent_recipe');
+      }
+      return result;
     };
     const repairCandidate = async (failedContent: string, reason: string) => {
       const remaining = generationDeadline - Date.now();
@@ -564,6 +574,14 @@ The legacy field name "freshIngredients" means the COMPLETE recipe ingredient li
                     // pre-charge check but before the completed event is sent.
                     if (outputCanceled || request.signal.aborted || await wasGenerationCanceled(user.id, generationId.data)) {
                       throw new DOMException('Recipe generation canceled', 'AbortError');
+                    }
+                    if (randomGeneration) {
+                      try {
+                        await prisma.$transaction(tx => recordDishes(tx, user.id, [{ ...finalResult, ingredients: finalResult.freshIngredients }]));
+                      } catch (error) {
+                        if (error instanceof RecipeVarietyConflict) throw new GenerationValidationError('recent_recipe');
+                        throw error;
+                      }
                     }
                     const finalData = JSON.stringify({
                       status: 'completed',

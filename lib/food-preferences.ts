@@ -24,6 +24,29 @@ const DISLIKE_EXPANSIONS: Record<string, string[]> = {
   feta: ['feta', 'feta cheese'],
 };
 
+// Expand only explicitly selected categories. A dislike of tuna alone remains specific.
+const dislikeCategories = new Map<string, string[]>();
+function category(names: string[], terms: string[]) {
+  for (const name of names) dislikeCategories.set(name, [...names, ...terms]);
+}
+category(['seafood', 'sea food', 'seafoods'], [...ALLERGEN_EXPANSIONS.fish, ...ALLERGEN_EXPANSIONS.shellfish,
+  'calamari', 'squid', 'octopus', 'albacore', 'ahi', 'yellowfin', 'branzino', 'barramundi', 'hake']);
+category(['fish'], ALLERGEN_EXPANSIONS.fish);
+category(['shellfish', 'shell fish'], ALLERGEN_EXPANSIONS.shellfish);
+category(['vegetable', 'vegetables', 'veggie', 'veggies'], [
+  'broccoli', 'cauliflower', 'carrot', 'onion', 'shallot', 'scallion', 'leek', 'garlic', 'celery', 'cabbage',
+  'spinach', 'kale', 'chard', 'lettuce', 'arugula', 'asparagus', 'green bean', 'pea', 'zucchini', 'courgette',
+  'squash', 'pumpkin', 'eggplant', 'aubergine', 'tomato', 'tomatoes', 'bell pepper', 'capsicum', 'cucumber',
+  'potato', 'potatoes', 'sweet potato', 'yam', 'turnip', 'parsnip', 'radish', 'radishes', 'beet', 'beetroot',
+  'fennel', 'artichoke', 'okra', 'brussels sprout', 'bok choy', 'mushroom', 'corn',
+]);
+category(['spicy', 'spicy food', 'spicy foods'], [
+  'hot sauce', 'chili pepper', 'chile pepper', 'chili flake', 'chilli flake', 'red pepper flake',
+  'crushed red pepper', 'cayenne', 'jalapeno', 'habanero', 'serrano pepper', 'thai chili', 'sriracha',
+  'sambal', 'gochujang', 'harissa', 'hot paprika', 'chili oil', 'chili crisp', 'tabasco', 'chipotle',
+  'scotch bonnet', 'chili powder', 'chilli powder', 'hot pepper',
+]);
+
 export function normalizeFoodText(value: string): string {
   return value.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 }
@@ -78,6 +101,12 @@ export function dislikedTerms(value: string): string[] {
     if (normalized === category || simpleVariants(category).includes(normalized)) {
       expansions.forEach((term) => simpleVariants(term).forEach((variant) => terms.add(variant)));
     }
+  }
+  // Build 34 can send "sea food and spicy" as one item. Split category lists
+  // without treating unrelated compound foods such as "mac and cheese" as two dislikes.
+  for (const part of value.split(/[,;&\n]|\band\b/i)) {
+    const categoryTerms = dislikeCategories.get(normalizeFoodText(part));
+    for (const term of categoryTerms ?? []) simpleVariants(term).forEach(variant => terms.add(variant));
   }
   return [...terms].filter(Boolean);
 }

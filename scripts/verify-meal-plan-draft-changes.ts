@@ -14,9 +14,9 @@ import type { GeneratePlanOptions } from '../lib/meal-plan-generation';
 const settings: GeneratePlanOptions = { weekStartDate: '2026-10-05', mealTypes: ['dinner'], servings: 2, allergies: ['peanut'],
   dislikedIngredients: ['spinach'], dietaryPreferences: ['vegetarian'], preferredIngredients: ['carrots'], accountDislikesAtCreation: [] };
 const dinner = (title: string, extra: Partial<ValidatedMeal> = {}): ValidatedMeal => ({ title, ingredients: ['1 cup rice', '2 carrots'],
-  instructions: 'Cook the rice in water for 20 minutes. Steam the carrots until tender and serve.', prepTime: '5 minutes', cookTime: '20 minutes',
+  instructions: `Cook the rice in water for 20 minutes. Steam the carrots until tender and serve. Plate as ${title}.`, prepTime: '5 minutes', cookTime: '20 minutes',
   servings: 2, dietaryTags: [], estimatedCalories: 300, ...extra });
-const meals: ValidatedDayPlan[] = DAYS.map(day => ({ day, meals: { breakfast: undefined, lunch: undefined, snack: undefined, dinner: dinner(`${day} rice bowl`) } }));
+const meals: ValidatedDayPlan[] = DAYS.map(day => ({ day, meals: { breakfast: undefined, lunch: undefined, snack: undefined, dinner: dinner(['Cumin rice', 'Basil pilaf', 'Carrot fritters', 'Potato soup', 'Bean tacos', 'Zucchini stew', 'Cabbage rolls'][DAYS.indexOf(day)]) } }));
 const monday = { day: 'monday' as const, mealType: 'dinner' as const };
 const expected = (meal: ValidatedMeal) => ({ title: meal.title, ingredients: meal.ingredients, instructions: meal.instructions,
   prepTime: meal.prepTime, cookTime: meal.cookTime, servings: meal.servings, dietaryTags: meal.dietaryTags });
@@ -37,7 +37,8 @@ function fixture() {
   const db: any = {
     $queryRaw: async (strings: TemplateStringsArray, ...args: any[]) => {
       const sql = strings.join('?');
-      if (sql.includes('FOR SHARE')) return [structuredClone(profile)];
+      if (sql.includes('SELECT "recentRecipes"')) return [{ recentRecipes: [] }];
+      if (sql.includes('SELECT allergies')) return [structuredClone(profile)];
       if (sql.includes('FROM "User"')) return [{ id: args[0] }];
       if (sql.includes('AS count')) return [{ count: BigInt([...drafts.values()].filter(d => d.userId === args[0] && d.status === 'ready').length) }];
       if (sql.includes('SELECT *')) { const row = drafts.get(args[0]); return row?.userId === args[1] ? [structuredClone(row)] : []; }
@@ -45,6 +46,7 @@ function fixture() {
     },
     $executeRaw: async (strings: TemplateStringsArray, ...args: any[]) => {
       const sql = strings.join('?');
+      if (sql.includes('SET "recentRecipes"')) return 1;
       if (sql.includes('"savedPlanId" IS NULL')) {
         assert.doesNotMatch(sql, /settings/, 'Meal changes never rewrite plan settings (servings stay fixed)');
         const d = drafts.get(args[2]);
@@ -134,7 +136,7 @@ async function main() {
   assert.equal(swapped.days![0].meals.dinner!.title, 'Lentil tomato stew');
   assert.deepEqual(seen[0].allergies, ['peanut', 'sesame']); assert.deepEqual(seen[0].dislikedIngredients, ['spinach']);
   assert.deepEqual(seen[0].dietaryPreferences, ['vegetarian']); assert.deepEqual(seen[0].preferredIngredients, ['carrots']);
-  assert.equal(seen[0].servings, 2); assert.ok(seen[0].excludedTitles.includes(current.title) && seen[0].excludedTitles.includes('tuesday rice bowl'));
+  assert.equal(seen[0].servings, 2); assert.ok(seen[0].excludedTitles.includes(current.title) && seen[0].excludedTitles.includes('Basil pilaf'));
   assert.deepEqual(f.writes, writesBefore);
   console.log('PASS replace uses original plan settings plus current allergies/dislikes and writes only the preview');
 
@@ -142,7 +144,7 @@ async function main() {
   for (const [label, replace] of [
     ['no safe meal', replacer(null)],
     ['unsafe meal', replacer(dinner('Peanut noodles', { ingredients: ['8 oz noodles', '3 tbsp peanut butter'] }))],
-    ['duplicate title', replacer(dinner('Tuesday rice bowl'))],
+    ['duplicate title', replacer(dinner('Basil pilaf'))],
   ] as const) await assert.rejects(changeMealPlanDraftMeal(id, 'owner', { slot: monday, expectedMeal: expected(afterSwap), change: { kind: 'replace' } }, { replace }, f.deps), (e: any) => [409, 422].includes(e.status) || assert.fail(label));
   await assert.rejects(changeMealPlanDraftMeal(id, 'owner', { slot: monday, expectedMeal: expected(afterSwap), change: { kind: 'replace' } },
     { replace: async () => { throw new Error('provider down'); } }, f.deps), /provider down/);
@@ -170,7 +172,7 @@ async function main() {
   // The service itself refuses a "replacement" that repeats the current meal or
   // another plan meal, whatever the generator returned.
   const t = fixture(); const tId = await t.create(); const tOriginal = t.slotMeal(tId);
-  for (const title of [tOriginal.title, '  MONDAY   Rice bowl ', 'Tuesday rice bowl']) {
+  for (const title of [tOriginal.title, '  CUMIN   rice ', 'Basil pilaf']) {
     await assert.rejects(changeMealPlanDraftMeal(tId, 'owner', { slot: monday, expectedMeal: expected(tOriginal), change: { kind: 'replace' } },
       { replace: replacer(dinner(title)) }, t.deps), status(422));
   }

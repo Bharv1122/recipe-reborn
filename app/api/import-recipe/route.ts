@@ -1,3 +1,4 @@
+import { effectivePlan } from '@/lib/apple-access';
 import { extractRecipe, RecipeExtractionProviderError } from '@/lib/recipe-extraction';
 import { BackupInputError, BackupTransportError, ProviderConnectionError } from '@/lib/ai-provider';
 import { NextRequest, NextResponse } from 'next/server';
@@ -44,14 +45,15 @@ export async function POST(req: NextRequest) {
     const limited = await rateLimit(`import-recipe:${userId}`, 10, 60);
     if (!limited.success) return NextResponse.json({ error: 'Too many imports. Wait a minute and try again.' }, { status: 429 });
 
-    const user = await prisma.user.findUnique({
+    const rawPlan = await prisma.user.findUnique({
       where: { id: userId },
       select: {
-        id: true, subscriptionTier: true, subscriptionStatus: true, generationCount: true,
+        id: true, appleFreeTrial: true, appleExpiresAt: true, subscriptionTier: true, subscriptionStatus: true, generationCount: true,
         lastGenerationReset: true, signupSource: true, createdAt: true, currentPeriodEnd: true,
         allergies: true, dislikedIngredients: true,
       },
     });
+    const user = rawPlan ? effectivePlan(rawPlan) : null;
     if (!user) return NextResponse.json({ error: 'User not found' }, { status: 404 });
     const now = new Date();
     const resetBefore = new Date(now.getTime() - 30 * 86_400_000);

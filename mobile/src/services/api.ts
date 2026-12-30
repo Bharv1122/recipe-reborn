@@ -1,9 +1,8 @@
-import Constants from 'expo-constants';
+import { baseUrl } from './store-environment';
 import { fetch as expoFetch } from 'expo/fetch';
 import { clearTokens, getSessionRevision, readTokens, saveTokens } from '@/services/auth-storage';
 import type { TokenPair } from '@/types';
 
-const baseUrl = String(Constants.expoConfig?.extra?.apiBaseUrl || 'https://recipereborn.com').replace(/\/$/, '');
 let refreshInFlight: { revision: number; promise: Promise<TokenPair | null> } | null = null;
 
 export class ApiError extends Error {

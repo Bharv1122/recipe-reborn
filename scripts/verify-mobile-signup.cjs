@@ -61,10 +61,10 @@ function find(node, predicate) {
     await button(tree).props.onPress(); assert.equal(calls.length, 1);
     console.log('PASS: mobile signup starts unchecked, blocks unconfirmed submission, sends the selected true value, and blocks again when unchecked.');
 
-    globalThis.mobileSignupHooks = hooks(); const requests = []; globalThis.mobileSignupRequests = requests;
+    globalThis.mobileSignupHooks = hooks(); globalThis.signupQueries = []; const requests = []; globalThis.mobileSignupRequests = requests;
     const provider = await bundle('mobile/src/providers/auth-provider.tsx', { ...common,
       'expo-device': 'export const deviceName="Synthetic Android",modelName="Synthetic";',
-      'expo-sqlite': 'export const useSQLiteContext=()=>({});',
+      'expo-sqlite': 'export const useSQLiteContext=()=>({runAsync:async sql=>globalThis.signupQueries.push(sql)});',
       '@/services/api': 'export const apiRequest=async()=>({}); export const publicRequest=async(url,init)=>{globalThis.mobileSignupRequests.push({url,body:JSON.parse(init.body)}); return {tokens:{accessToken:"synthetic",refreshToken:"synthetic"},user:{id:"synthetic",email:"adult@example.com",name:null}};};',
       '@/services/auth-storage': 'export const getSessionRevision=()=>0; export const clearRegisteredPushToken=async()=>{},clearTokens=async()=>{},readRegisteredPushToken=async()=>null,readTokens=async()=>null,saveCachedUser=async()=>true,saveTokens=async()=>true;',
       '@/services/shopping-cache': 'export const clearShoppingCache=async()=>{};',
@@ -72,12 +72,13 @@ function find(node, predicate) {
     });
     const auth = provider.AuthProvider({ children: null }).props.value;
     await auth.signUp('adult@example.com', 'synthetic-password', 'CODE', true);
+    assert.deepEqual(globalThis.signupQueries, ['DELETE FROM saved_recipe_snapshots']);
     assert.equal(requests[0].url, '/api/signup'); assert.equal(requests[0].body.adultConfirmed, true);
     assert.equal(requests[0].body.src, 'mobile'); assert.equal(requests[0].body.code, 'CODE');
     requests.length = 0; await auth.signUp('adult@example.com', 'synthetic-password');
     assert.equal(requests[0].body.adultConfirmed, false, 'The provider must never infer acceptance from an omitted argument.');
     console.log('PASS: auth provider sends explicit confirmation and defaults omitted confirmation to false. No live account or network calls.');
   } finally {
-    delete globalThis.mobileSignupHooks; delete globalThis.mobileSignupCalls; delete globalThis.mobileSignupRequests;
+    delete globalThis.signupQueries; delete globalThis.mobileSignupHooks; delete globalThis.mobileSignupCalls; delete globalThis.mobileSignupRequests;
   }
 })().catch(error => { console.error(error); process.exitCode = 1; });

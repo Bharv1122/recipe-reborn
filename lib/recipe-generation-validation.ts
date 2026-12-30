@@ -13,7 +13,7 @@ export const recipeResultSchema = z.object({
   estimatedCostPerServing: z.number().nonnegative().optional(), storeBoughtCost: z.number().nonnegative().optional(),
 }).passthrough();
 
-export type GenerationReason = 'json' | 'schema' | 'truncated' | 'metric_units' | 'allergy' | 'dislike' | 'additive';
+export type GenerationReason = 'json' | 'schema' | 'truncated' | 'metric_units' | 'allergy' | 'dislike' | 'recent_recipe' | 'additive';
 export class GenerationValidationError extends Error {
   constructor(public reason: GenerationReason, public fields: string[] = []) { super(reason); }
 }
@@ -44,6 +44,7 @@ export function parseGeneratedRecipe(content: string, finishReason: string | nul
 
 export function generationFailureMessage(error: unknown) {
   if (error instanceof GenerationValidationError) {
+    if (error.reason === 'recent_recipe') return 'That dish was too similar to a recent recipe. Please generate again for a different dish.';
     if (error.reason === 'allergy') return 'We could not make this recipe without a saved allergen. Your ingredients are still here; try another dish or substitute.';
     if (error.reason === 'dislike') return 'We could not make this recipe without an ingredient you avoid. Your input is still here; try another dish or substitute.';
     if (error.reason === 'additive') return 'We could not make this recipe without an additive flagged on your label, so we did not use one of your recipes. Your ingredients are still here. Please try again.';

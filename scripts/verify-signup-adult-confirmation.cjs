@@ -16,6 +16,7 @@ const dependencies = {
     create: async ({ data }) => { created.push(data); return { id: 'synthetic-user', ...data }; },
   } } },
   '@/lib/rate-limit': { getClientIp: () => 'test-client', rateLimit: async () => ({ success: true }) },
+  '@/lib/lifetime-premium-gift': { redeemLifetimeGift: async () => 'unknown' },
   '@/lib/partner-offers': {
     resolveSignupAttribution: () => ({ typedOffer: null, signupSource: null }),
     isOfferLive: () => false,

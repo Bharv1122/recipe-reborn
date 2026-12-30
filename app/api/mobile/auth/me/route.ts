@@ -1,3 +1,4 @@
+import { effectivePlan } from '@/lib/apple-access';
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
 import { MobileAuthError, requireMobileUserId } from '@/lib/mobile-auth';
@@ -8,14 +9,15 @@ export const dynamic = 'force-dynamic';
 export async function GET(request: Request) {
   try {
     const userId = requireMobileUserId(request);
-    const user = await prisma.user.findUnique({
+    const rawPlan = await prisma.user.findUnique({
       where: { id: userId },
       select: {
         id: true, name: true, email: true, createdAt: true, signupSource: true,
-        subscriptionTier: true, subscriptionStatus: true, currentPeriodEnd: true,
+        appleFreeTrial: true, appleExpiresAt: true, subscriptionTier: true, subscriptionStatus: true, currentPeriodEnd: true,
         allergies: true, dislikedIngredients: true, likedIngredients: true,
       },
     });
+    const user = rawPlan ? effectivePlan(rawPlan) : null;
     if (!user) return NextResponse.json({ error: 'Account not found.' }, { status: 404 });
 
     const resolved = await resolvePartnerTrial(user);

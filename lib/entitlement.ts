@@ -1,3 +1,4 @@
+import { appleActive } from './apple-access';
 /**
  * Single server-side answer to "does this user currently get Premium?".
  *
@@ -8,12 +9,14 @@
  * here closes that window.
  */
 export interface EntitlementFields {
+  appleExpiresAt?: Date | null;
   subscriptionTier: string | null;
   subscriptionStatus: string | null;
   currentPeriodEnd?: Date | null;
 }
 
 export const ENTITLEMENT_SELECT = {
+  appleExpiresAt: true,
   subscriptionTier: true,
   subscriptionStatus: true,
   currentPeriodEnd: true,
@@ -21,6 +24,7 @@ export const ENTITLEMENT_SELECT = {
 
 export function hasPremiumAccess(user: EntitlementFields | null | undefined, now = new Date()): boolean {
   if (!user) return false;
+  if (appleActive(user, now)) return true;
   if (user.subscriptionTier !== 'premium' && user.subscriptionTier !== 'pro') return false;
 
   if (user.subscriptionStatus === 'active') return true;

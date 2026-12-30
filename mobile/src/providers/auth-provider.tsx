@@ -5,6 +5,7 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { apiRequest, publicRequest } from '@/services/api';
 import { clearRegisteredPushToken, clearTokens, getSessionRevision, readRegisteredPushToken, readTokens, saveCachedUser, saveTokens } from '@/services/auth-storage';
 import type { MobileUser, TokenPair } from '@/types';
+import { clearRecipeCache } from '@/services/recipe-cache';
 import { clearShoppingCache } from '@/services/shopping-cache';
 import { restoreStoredSession } from '@/services/session-recovery';
 
@@ -69,6 +70,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }),
     });
     await clearShoppingCache(db);
+    await clearRecipeCache(db);
     await clearTokens();
     await saveTokens(data.tokens);
     await saveCachedUser(data.user);
@@ -92,6 +94,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
     await clearTokens();
     await clearShoppingCache(db);
+    await clearRecipeCache(db);
     setUser(null);
     if (tokens) {
       publicRequest('/api/mobile/auth/logout', {

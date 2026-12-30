@@ -1,9 +1,11 @@
-import { useEffect } from 'react';
-import { ActivityIndicator, Text, View } from 'react-native';
+import { selectStoreEnvironment, storageSuffix } from '@/services/store-environment';
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, Button, Text, View } from 'react-native';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { SQLiteProvider } from 'expo-sqlite';
 import { AuthProvider, useAuth } from '@/providers/auth-provider';
 import { migrateShoppingCache } from '@/services/shopping-cache';
+import { migrateRecipeCache } from '@/services/recipe-cache';
 import { colors } from '@/theme';
 
 export { ErrorBoundary } from 'expo-router';
@@ -16,7 +18,7 @@ function SessionRouter() {
   useEffect(() => {
     if (loading) return;
     const inAuth = segments[0] === '(auth)';
-    const publicReset = segments[0] === 'forgot-password' || segments[0] === 'reset-password';
+    const publicReset = segments[0] === 'forgot-password' || segments[0] === 'reset-password' || segments[0] === 'walkthrough';
     if (!user && !inAuth && !publicReset) router.replace('/(auth)/sign-in');
     if (user && inAuth) router.replace('/(tabs)');
   }, [user, loading, segments, router]);
@@ -31,8 +33,26 @@ function SessionRouter() {
 }
 
 export default function RootLayout() {
+  const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading');
+  useEffect(() => {
+    if (state !== 'loading') return;
+    let active = true;
+    selectStoreEnvironment().then(
+      () => { if (active) setState('ready'); },
+      () => { if (active) setState('failed'); },
+    );
+    return () => { active = false; };
+  }, [state]);
+  if (state !== 'ready') return (
+    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 }}>
+      {state === 'loading' ? <ActivityIndicator /> : <>
+        <Text>Could not verify this installation with Apple. Check your connection and try again.</Text>
+        <Button title="Try again" onPress={() => setState('loading')} />
+      </>}
+    </View>
+  );
   return (
-    <SQLiteProvider databaseName="recipe-reborn-mobile.db" onInit={migrateShoppingCache}>
+    <SQLiteProvider databaseName={'recipe-reborn-mobile' + storageSuffix + '.db'} onInit={async db => { await migrateShoppingCache(db); await migrateRecipeCache(db); }}>
       <AuthProvider><SessionRouter /></AuthProvider>
     </SQLiteProvider>
   );

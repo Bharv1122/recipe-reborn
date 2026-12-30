@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Linking, ScrollView, StyleSheet, Text } from 'react-native';
+import { ApplePlans } from "@/components/apple-plans";
+import { Platform, Linking, ScrollView, StyleSheet, Text } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { apiRequest } from '@/services/api';
 import { registerPushNotifications, scheduleMealReminder } from '@/services/notifications';
@@ -7,7 +8,7 @@ import { useAuth } from '@/providers/auth-provider';
 import { Button, Card, Field, InlineError, Screen } from '@/components/ui';
 import { colors } from '@/theme';
 
-interface Subscription { tier: string; status: string; generationCount: number; currentPeriodEnd: string | null }
+interface Subscription { apple?: boolean; tier: string; status: string; generationCount: number; currentPeriodEnd: string | null }
 
 export default function AccountScreen() {
   const router = useRouter();
@@ -40,6 +41,12 @@ export default function AccountScreen() {
     return () => { active = false; };
   }, [user?.id, refreshAccount]));
 
+  const reloadPlan = useCallback(async () => {
+    const data = await apiRequest<{subscription:Subscription}>('/api/mobile/account/subscription');
+    setSubscription(data.subscription);
+    await refreshAccount();
+  }, [refreshAccount]);
+
   const splitList = (value: string) => value.split(',').map((item) => item.trim()).filter(Boolean);
   const savePreferences = async () => {
     if (savingPreferences) return;
@@ -65,15 +72,22 @@ export default function AccountScreen() {
     finally { setBusy(false); }
   };
 
+  const shareFeedback = async () => {
+    setError(null);
+    try { await Linking.openURL('mailto:support@recipereborn.com?subject=' + encodeURIComponent('Recipe Reborn app feedback')); }
+    catch { setError('No email app opened. You can send your suggestion to support@recipereborn.com.'); }
+  };
+
   return <Screen><ScrollView contentContainerStyle={styles.content}>
+    <Card><Text style={styles.title}>Help improve Recipe Reborn</Text><Text style={styles.body}>What worked well? What would make cooking easier? Opens your email app so you can review and send your suggestion. No account data or diagnostics are attached.</Text><Button label="Share an idea or feedback" secondary onPress={shareFeedback} /></Card>
     <Card>
       <Text style={styles.title}>{user?.name || 'Recipe Reborn account'}</Text><Text style={styles.body}>{user?.email}</Text>
       <Text style={styles.plan}>{subscription ? `${subscription.tier.toUpperCase()} · ${subscription.status}` : 'Loading plan…'}</Text>
       {subscription?.currentPeriodEnd ? <Text style={styles.body}>Current period ends {new Date(subscription.currentPeriodEnd).toLocaleDateString()}</Text> : null}
       <Text style={styles.body}>Your membership is linked to this account.</Text>
-      <Text style={styles.body}>Purchases are not available in this app. Sign in with your existing membership account.</Text>
+      {Platform.OS === 'ios' && user ? <ApplePlans key={user.id} onRefresh={reloadPlan} apple={!!subscription?.apple}/> : <Text style={styles.body}>Purchases are not available in this app. Sign in with your existing membership account.</Text>}
     </Card>
-    <Card><Text style={styles.title}>Your Recipe Reborn</Text><Button label="Saved recipes" secondary onPress={() => router.push('/recipes')} /><Button label="Collections" secondary onPress={() => router.push('/collections')} /><Button label="Meal plans" secondary onPress={() => router.push('/meal-plans')} /><Button label="Reviewed pantry inventory" secondary onPress={() => router.push('/pantry-review')} /></Card>
+    <Card><Text style={styles.title}>Your Recipe Reborn</Text><Button label="Replay guided practice" secondary onPress={() => router.push('/walkthrough')} /><Button label="Saved recipes" secondary onPress={() => router.push('/recipes')} /><Button label="Collections" secondary onPress={() => router.push('/collections')} /><Button label="Meal plans" secondary onPress={() => router.push('/meal-plans')} /><Button label="Reviewed pantry inventory" secondary onPress={() => router.push('/pantry-review')} /></Card>
     <Card>
       <Text style={styles.title}>Your food preferences</Text>
       <Text style={styles.body}>Saved to your account and used on web and Android.</Text>

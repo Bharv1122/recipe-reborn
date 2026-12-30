@@ -1,3 +1,4 @@
+import { storageSuffix } from './store-environment';
 import { Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import type { MobileUser, TokenPair } from '@/types';
@@ -21,7 +22,7 @@ function writeSession<T>(operation: () => Promise<T>): Promise<T> {
 export async function readTokens(): Promise<TokenPair | null> {
   await sessionWrites;
   if (Platform.OS === 'web') return webSession;
-  const raw = await SecureStore.getItemAsync(KEY, {
+  const raw = await SecureStore.getItemAsync(KEY + storageSuffix, {
     keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
   });
   if (!raw) return null;
@@ -38,7 +39,7 @@ export async function saveTokens(tokens: TokenPair, expectedRevision?: number): 
   return writeSession(async () => {
     if (revision !== sessionRevision) return false;
     if (Platform.OS === 'web') webSession = tokens;
-    else await SecureStore.setItemAsync(KEY, JSON.stringify(tokens), {
+    else await SecureStore.setItemAsync(KEY + storageSuffix, JSON.stringify(tokens), {
       keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
     });
     return revision === sessionRevision;
@@ -52,8 +53,8 @@ export async function clearTokens(expectedRevision?: number): Promise<void> {
     webSession = null;
     webUser = null;
     if (Platform.OS !== 'web') {
-      await SecureStore.deleteItemAsync(KEY);
-      await SecureStore.deleteItemAsync(USER_KEY);
+      await SecureStore.deleteItemAsync(KEY + storageSuffix);
+      await SecureStore.deleteItemAsync(USER_KEY + storageSuffix);
     }
   });
 }
@@ -68,7 +69,7 @@ export async function saveCachedUser(user: MobileUser, expectedRevision = sessio
   return writeSession(async () => {
     if (expectedRevision !== sessionRevision) return false;
     if (Platform.OS === 'web') webUser = identity;
-    else await SecureStore.setItemAsync(USER_KEY, JSON.stringify(identity), {
+    else await SecureStore.setItemAsync(USER_KEY + storageSuffix, JSON.stringify(identity), {
       keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
     });
     return expectedRevision === sessionRevision;
@@ -78,7 +79,7 @@ export async function saveCachedUser(user: MobileUser, expectedRevision = sessio
 export async function readCachedUser(): Promise<MobileUser | null> {
   await sessionWrites;
   if (Platform.OS === 'web') return webUser;
-  const raw = await SecureStore.getItemAsync(USER_KEY, { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY });
+  const raw = await SecureStore.getItemAsync(USER_KEY + storageSuffix, { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY });
   if (!raw) return null;
   try {
     const user: unknown = JSON.parse(raw);
@@ -94,13 +95,13 @@ export async function readCachedUser(): Promise<MobileUser | null> {
 
 export async function readRegisteredPushToken(): Promise<string | null> {
   if (Platform.OS === 'web') return null;
-  return SecureStore.getItemAsync(PUSH_KEY, { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY });
+  return SecureStore.getItemAsync(PUSH_KEY + storageSuffix, { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY });
 }
 
 export async function saveRegisteredPushToken(token: string): Promise<void> {
-  if (Platform.OS !== 'web') await SecureStore.setItemAsync(PUSH_KEY, token, { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY });
+  if (Platform.OS !== 'web') await SecureStore.setItemAsync(PUSH_KEY + storageSuffix, token, { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY });
 }
 
 export async function clearRegisteredPushToken(): Promise<void> {
-  if (Platform.OS !== 'web') await SecureStore.deleteItemAsync(PUSH_KEY);
+  if (Platform.OS !== 'web') await SecureStore.deleteItemAsync(PUSH_KEY + storageSuffix);
 }

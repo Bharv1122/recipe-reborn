@@ -6,6 +6,7 @@ import { prisma } from '@/lib/db';
 import { rateLimit, getClientIp } from '@/lib/rate-limit';
 import { findPartnerOffer, isOfferLive, partnerTrialEndsAt } from '@/lib/partner-offers';
 import { resolvePartnerTrial } from '@/lib/partner-offer-server';
+import { GiftAccountIneligible, redeemLifetimeGift } from '@/lib/lifetime-premium-gift';
 import { redeemTesterReward } from '@/lib/tester-reward-server';
 
 export const dynamic = 'force-dynamic';
@@ -95,6 +96,12 @@ export async function POST(request: NextRequest) {
     const offer = findPartnerOffer((body as { code?: unknown }).code as string);
 
     if (!offer) {
+      const gift = await redeemLifetimeGift(body?.code, { id: session.user.id });
+      if (gift === 'granted') return NextResponse.json({
+        message: 'Lifetime Premium unlocked. No payment or renewal is required.',
+        offer: { label: 'Lifetime Premium', lifetime: true, trialDays: 0, trialRecipeLimit: 100 },
+      });
+      if (gift === 'used') return NextResponse.json({ error: 'That code has already been used.' }, { status: 409 });
       return NextResponse.json({ error: INVALID }, { status: 400 });
     }
 
@@ -282,6 +289,7 @@ export async function POST(request: NextRequest) {
       },
     });
   } catch (error) {
+    if (error instanceof GiftAccountIneligible) return NextResponse.json({ error: 'This gift requires a free account without a linked subscription.' }, { status: 409 });
     console.error('Partner offer redeem error:', error);
     return NextResponse.json({ error: 'Something went wrong' }, { status: 500 });
   }

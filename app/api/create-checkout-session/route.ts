@@ -46,6 +46,9 @@ export async function POST(request: NextRequest) {
     }
 
     // Do not create a second paid subscription for an existing member.
+    if (user.appleExpiresAt && user.appleExpiresAt > new Date()) {
+      return NextResponse.json({error:'Your Premium membership is managed by Apple.'},{status:409});
+    }
     if (user.stripeSubscriptionId && ['active', 'trialing', 'past_due'].includes(user.subscriptionStatus)) {
       return NextResponse.json({ error: 'You already have a subscription. Manage it through the service where you purchased it.' }, { status: 409 });
     }

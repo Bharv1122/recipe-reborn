@@ -51,11 +51,14 @@ const STANDARD: ResolvedTrial = {
  * revoke an offer we had already advertised to them.
  */
 export async function resolvePartnerTrial(user: {
+  appleFreeTrial?: boolean;
+  appleExpiresAt?: Date | null;
   signupSource: string | null;
   createdAt: Date;
   subscriptionStatus?: string;
   currentPeriodEnd?: Date | null;
 }): Promise<ResolvedTrial> {
+  if (user.appleFreeTrial && user.appleExpiresAt && user.appleExpiresAt > new Date()) return STANDARD;
   const offer = findPartnerOffer(user.signupSource);
 
   // Once a completion reward is earned, its own end date controls access;

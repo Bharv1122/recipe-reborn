@@ -1,0 +1,1 @@
+ALTER TABLE "User" ADD COLUMN "recentRecipes" JSONB NOT NULL DEFAULT '[]';
