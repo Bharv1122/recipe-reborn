@@ -90,7 +90,7 @@ export default function AccountScreen() {
     <Card><Text style={styles.title}>Your Recipe Reborn</Text><Button label="Replay guided practice" secondary onPress={() => router.push('/walkthrough')} /><Button label="Saved recipes" secondary onPress={() => router.push('/recipes')} /><Button label="Collections" secondary onPress={() => router.push('/collections')} /><Button label="Meal plans" secondary onPress={() => router.push('/meal-plans')} /><Button label="Reviewed pantry inventory" secondary onPress={() => router.push('/pantry-review')} /></Card>
     <Card>
       <Text style={styles.title}>Your food preferences</Text>
-      <Text style={styles.body}>Saved to your account and used on web and Android.</Text>
+      <Text style={styles.body}>Saved to your account and used wherever you sign in to Recipe Reborn.</Text>
       <Text style={styles.label}>Allergies to avoid</Text><Field accessibilityLabel="Allergies" value={allergies} onChangeText={(value) => { preferencesDirty.current = true; setAllergies(value); }} placeholder="Shellfish, peanuts" multiline />
       <Text style={styles.label}>Disliked ingredients — excluded</Text><Field accessibilityLabel="Disliked ingredients" value={dislikes} onChangeText={(value) => { preferencesDirty.current = true; setDislikes(value); }} placeholder="Cilantro, bell peppers" multiline />
       <Text style={styles.label}>Ingredients you like — favored when they fit</Text><Field accessibilityLabel="Liked ingredients" value={likes} onChangeText={(value) => { preferencesDirty.current = true; setLikes(value); }} placeholder="Spinach, lemon" multiline />
