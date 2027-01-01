@@ -102,24 +102,24 @@ export function ShoppingListView({ list, onUpdate }: ShoppingListViewProps) {
   };
 
   return (
-    <Card>
-      <CardHeader>
+    <Card className="rounded-[20px] border-[#dde5df] bg-white text-[#1c0d00] shadow-sm">
+      <CardHeader className="rounded-t-[20px] bg-[#fff8ec] p-4 sm:p-6">
         <div className="flex min-w-0 items-start justify-between gap-4">
           <div className="min-w-0 flex-1">
-            <CardTitle className="break-words text-2xl [overflow-wrap:anywhere]">{list.name}</CardTitle>
+            <CardTitle className="break-words text-[#04432e] text-2xl [overflow-wrap:anywhere]">{list.name}</CardTitle>
             {list.notes && (
               <p className="text-sm text-muted-foreground mt-1">{list.notes}</p>
             )}
           </div>
           <div className="shrink-0 text-right">
-            <div className="text-2xl font-bold text-primary">{progress}%</div>
+            <div className="text-2xl font-bold text-[#04432e]">{progress}%</div>
             <div className="text-xs text-muted-foreground">
               {checkedCount} of {list.items.length} bought
             </div>
           </div>
         </div>
       </CardHeader>
-      <CardContent className="space-y-6">
+      <CardContent className="space-y-6 p-4 sm:p-6">
         {/* Add New Item */}
         <div className="flex gap-2">
           <Input
@@ -148,9 +148,9 @@ export function ShoppingListView({ list, onUpdate }: ShoppingListViewProps) {
         ) : (
           <ul className="divide-y divide-gray-200">
             {groups.map((group) => (
-              <li key={group.key} className="flex items-center gap-3 py-1">
+              <li key={group.key} className="flex items-center gap-3 rounded-xl py-1 focus-within:bg-[#fff8ec]">
                 <label className="flex min-h-[56px] min-w-0 flex-1 cursor-pointer items-center gap-3">
-                  <input type="checkbox" checked={group.checked} disabled={busy} onChange={(event) => toggle(group, event.target.checked)} className="h-7 w-7 shrink-0 accent-emerald-700" />
+                  <input type="checkbox" checked={group.checked} disabled={busy} onChange={(event) => toggle(group, event.target.checked)} className="h-7 w-7 shrink-0 accent-[#04432e]" />
                   <span className="min-w-0 break-words">
                     <span className={group.checked ? 'text-lg text-gray-500 line-through' : 'text-lg text-gray-900'}>{group.label}</span>
                     {group.sources.length > 0 && <span className="block text-sm text-gray-600">{group.sources.join(' + ')}</span>}
