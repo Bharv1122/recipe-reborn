@@ -12,6 +12,8 @@ import toast from 'react-hot-toast';
 import { RecipePresentation } from '@/components/recipe-presentation';
 import type { RecipeComparisonSnapshot } from '@/shared/recipe-comparison';
 import { importedRecipeLines } from '@/shared/recipe-import';
+import { MenuHero, type MenuChoice } from './menu-hero';
+import { MenuVoice } from './menu-voice';
 import { VoiceChat } from './voice-chat';
 import { BarcodeScanner } from './barcode-scanner';
 import { PantryCheckDialog } from './pantry-check-dialog';
@@ -103,7 +105,7 @@ export function RecipeGenerator({ savedRecipeCount = 0, recentIngredients = [], 
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [isExtracting, setIsExtracting] = useState(false);
   const [activeTab, setActiveTab] = useState('photo');
-  const [inputMode, setInputMode] = useState<'label' | 'pantry'>('label');
+  const [inputMode, setInputMode] = useState<'label' | 'pantry' | 'dish'>('label');
   const [isRegeneratingWithSubstitute, setIsRegeneratingWithSubstitute] = useState(false);
   const [substitutionInfo, setSubstitutionInfo] = useState<{original: string; substitute: string} | null>(null);
   const [showSavePrompt, setShowSavePrompt] = useState(false);
@@ -356,6 +358,18 @@ export function RecipeGenerator({ savedRecipeCount = 0, recentIngredients = [], 
     return () => { disposed = true; };
   }, []);
 
+  const openChoice = (choice: MenuChoice) => {
+    if (choice === 'scan') setActiveTab('photo');
+    else if (choice === 'import') setActiveTab('import');
+    else {
+      if (choice !== inputMode) { setIngredients(''); setOriginalNutrition(null); }
+      setInputMode(choice);
+      setActiveTab('generate');
+    }
+    const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    document.getElementById('make-a-recipe')?.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' });
+  };
+
   // Sets up and fires the example transformation — the fastest possible route
   // to the additives-reveal aha for someone with no label in hand.
   const tryExample = () => {
@@ -465,14 +479,14 @@ export function RecipeGenerator({ savedRecipeCount = 0, recentIngredients = [], 
   const generateRecipe = async (
     dietaryRestriction?: string,
     ingredientsOverride?: string,
-    sourceOverride?: 'label' | 'pantry',
+    sourceOverride?: 'label' | 'pantry' | 'dish',
     pantrySelection?: { title: string; extraIngredient?: string }
   ) => {
     // State set in the same tick (stash handoff, example) hasn't rendered yet —
     // the override carries the value the closure can't see.
     const inputText = ingredientsOverride ?? ingredients;
     if (!inputText?.trim() && !dietaryRestriction) {
-      toast.error('Please enter some ingredients');
+      toast.error(inputMode === 'dish' ? 'Please enter a dish' : 'Please enter some ingredients');
       return;
     }
 
@@ -480,9 +494,9 @@ export function RecipeGenerator({ savedRecipeCount = 0, recentIngredients = [], 
     // skip for pantry mode (nothing to "leave behind" from fresh ingredients)
     const effectiveSource = sourceOverride ?? (ingredientsOverride ? 'label' : inputMode);
     if (!dietaryRestriction) {
-      setDetectedAdditives(effectiveSource === 'pantry' ? [] : detectAdditives(inputText));
+      setDetectedAdditives(effectiveSource === 'label' ? detectAdditives(inputText) : []);
 
-      if (effectiveSource === 'pantry') setOriginalNutrition(null);
+      if (effectiveSource !== 'label') setOriginalNutrition(null);
     }
     if (!ingredientsOverride && !dietaryRestriction) {
       setIsDemoRun(false);
@@ -979,6 +993,8 @@ export function RecipeGenerator({ savedRecipeCount = 0, recentIngredients = [], 
 
   return (
     <fieldset disabled={isSaving} className="min-w-0 space-y-8 overflow-x-hidden">
+      <MenuHero onChoose={openChoice} />
+      <MenuVoice />
       {(savedRecipeCount === 1 || recentIngredients.length > 0 || (daysSinceLastRecipe ?? 0) >= 3) && (
         <section className="rounded-2xl border border-orange-200 bg-white p-4 shadow-sm sm:p-5">
           <h2 className="text-lg font-bold text-gray-900">
@@ -1011,54 +1027,28 @@ export function RecipeGenerator({ savedRecipeCount = 0, recentIngredients = [], 
           )}
         </section>
       )}
-      <section
-        aria-labelledby="guided-demo-title"
-        className="rounded-2xl border border-emerald-200 bg-gradient-to-br from-emerald-50 via-white to-orange-50 p-4 sm:p-6 shadow-sm"
-      >
-        <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
-          <div className="min-w-0">
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-emerald-700">
-              60-second guided demo
-            </p>
-            <h2 id="guided-demo-title" className="mt-1 text-xl font-bold text-gray-900 sm:text-2xl">
-              See processed ingredients become a cookable fresh recipe
-            </h2>
-            <p className="mt-2 max-w-2xl text-sm leading-6 text-gray-600">
-              We’ll load a clearly labeled example, generate the recipe, show the detected-to-fresh
-              comparison, and let you decide whether to save it. Nothing is saved automatically.
-            </p>
-          </div>
-          <Button
-            type="button"
-            onClick={tryExample}
-            disabled={isBusy}
-            className="min-h-11 w-full shrink-0 bg-emerald-700 px-5 text-white hover:bg-emerald-800 focus-visible:ring-2 focus-visible:ring-emerald-700 focus-visible:ring-offset-2 lg:w-auto"
-          >
-            <Sparkles className="mr-2 h-4 w-4" aria-hidden="true" />
-            {isBusy && isDemoRun ? 'Demo is running…' : 'Try the guided demo'}
-          </Button>
+      <section aria-labelledby="guided-demo-title" className="rounded-2xl border border-[#dde5df] bg-white p-4 sm:flex sm:items-center sm:justify-between sm:gap-6">
+        <div>
+          <h2 id="guided-demo-title" className="text-lg font-bold text-gray-900">New here?</h2>
+          <p className="mt-1 text-base text-gray-600">Practice with a sample package. Nothing is saved.</p>
         </div>
-        <ol className="mt-5 grid grid-cols-2 gap-2 text-sm sm:grid-cols-4" aria-label="Demo steps">
-          {['Load example', 'Generate recipe', 'Compare changes', 'Save or plan next'].map((step, index) => (
-            <li
-              key={step}
-              className="flex min-h-11 items-center gap-2 rounded-lg border border-white bg-white/80 px-3 py-2 text-gray-700 shadow-sm"
-            >
-              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-xs font-bold text-emerald-800">
-                {index + 1}
-              </span>
-              <span>{step}</span>
-            </li>
-          ))}
-        </ol>
+        <Button
+          type="button"
+          variant="outline"
+          onClick={tryExample}
+          disabled={isBusy}
+          className="mt-3 min-h-12 w-full shrink-0 border-2 border-emerald-800 px-6 text-base font-bold text-emerald-800 hover:bg-emerald-50 sm:mt-0 sm:w-auto"
+        >
+          {isBusy && isDemoRun ? 'Sample is running…' : 'Try a sample'}
+        </Button>
       </section>
 
       {/* Input Section */}
-      <Card className="shadow-lg border-0">
+      <Card id="make-a-recipe" className="scroll-mt-20 shadow-lg border-0">
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <ChefHat className="h-5 w-5 text-emerald-600" />
-            Generate or Import Recipes
+            Make a recipe
           </CardTitle>
         </CardHeader>
         <CardContent>
@@ -1090,7 +1080,7 @@ export function RecipeGenerator({ savedRecipeCount = 0, recentIngredients = [], 
             {/* Generate Tab */}
             <TabsContent value="generate" className="space-y-4">
               {/* Input mode: food label vs pantry */}
-              <div className="grid grid-cols-2 gap-2 p-1 bg-gray-100 rounded-lg">
+              <div className="grid grid-cols-3 gap-2 p-1 bg-gray-100 rounded-lg">
                 <button
                   type="button"
                   onClick={() => setInputMode('label')}
@@ -1120,6 +1110,19 @@ export function RecipeGenerator({ savedRecipeCount = 0, recentIngredients = [], 
                 >
                   From My Pantry
                 </button>
+                <button
+                  type="button"
+                  onClick={() => openChoice('dish')}
+                  disabled={isGenerating}
+                  aria-pressed={inputMode === 'dish'}
+                  className={`min-h-11 px-3 py-2 rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 focus-visible:ring-offset-2 ${
+                    inputMode === 'dish'
+                      ? 'bg-white text-emerald-700 shadow-sm'
+                      : 'text-gray-600 hover:text-gray-900'
+                  }`}
+                >
+                  Choose a Dish
+                </button>
               </div>
               {inputMode === 'pantry' && (
                 <PantryPhotoInventory
@@ -1133,9 +1136,11 @@ export function RecipeGenerator({ savedRecipeCount = 0, recentIngredients = [], 
                 />
               )}
               <Textarea
-                aria-label={inputMode === 'pantry' ? 'Ingredients in your pantry or refrigerator' : 'Processed food ingredient list'}
+                aria-label={inputMode === 'dish' ? 'Dish you want to make' : inputMode === 'pantry' ? 'Ingredients in your pantry or refrigerator' : 'Processed food ingredient list'}
                 placeholder={
-                  inputMode === 'pantry'
+                  inputMode === 'dish'
+                    ? 'What dish do you want to make?\nExample: chicken pot pie'
+                    : inputMode === 'pantry'
                     ? "What's in your fridge or pantry?\nExample: chicken thighs, spinach, rice, eggs, cheddar cheese, garlic..."
                     : 'Enter ingredients from your processed food package...\nExample: enriched flour, sugar, palm oil, artificial flavoring, etc.'
                 }
@@ -1191,7 +1196,7 @@ export function RecipeGenerator({ savedRecipeCount = 0, recentIngredients = [], 
                 ) : (
                   <>
                     <Sparkles className="mr-2 h-4 w-4" />
-                    {inputMode === 'pantry' ? 'Cook From What I Have' : 'Generate Fresh Recipe'}
+                    {inputMode === 'dish' ? 'Make This Dish' : inputMode === 'pantry' ? 'Cook From What I Have' : 'Generate Fresh Recipe'}
                   </>
                 )}
               </Button>

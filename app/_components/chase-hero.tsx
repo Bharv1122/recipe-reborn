@@ -72,7 +72,7 @@ export function ChaseHero({ signedIn }: { signedIn: boolean }) {
       <div data-part="wash" className={styles.wash} />
       {!signedIn && <Link href="/login" className={styles.login}>Log in</Link>}
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <p className={styles.brand}><img src="/chase-mark.png" alt="" />Recipe Reborn</p>
+      <p className={styles.brand}><img src="/chase-mark.png" alt="" /><span>Recipe <span>Reborn</span></span></p>
       <div className={styles.copy}>
         <div data-part="swap" className={styles.swap}>
           <div data-part="bad" className={styles.bad}><h1 className={styles.h}>Chase the junk<br /> out of dinner</h1><p className={styles.cap}>Ultra-processed</p></div>

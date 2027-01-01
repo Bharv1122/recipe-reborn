@@ -35,9 +35,9 @@
 .go p{font-size:clamp(20px,min(2.3vw,3.9vh),36px);line-height:1.2}.go .offer{font-size:clamp(18px,min(1.85vw,3.1vh),29px)}
 }
 @media (max-aspect-ratio:1/1){
-.stage{padding-top:48px;padding-bottom:0}.brand{font-size:10.2vw;gap:2vw}
+.stage{padding-top:48px;padding-bottom:0}.brand{font-size:min(16.8vw,10.4vh);line-height:.94;gap:2.4vw}.brand img{width:1.25em;height:1.25em}.brand span span{display:block}
 .copy{margin:0 0 166px;margin-bottom:calc(38cqw + 2px);padding-top:2px}
-.h{font-size:min(16.4vw,8.6vh)}.cap{font-size:19px}
+.h{font-size:min(12.4vw,6.6vh)}.cap{font-size:19px}
 .slots{grid-template-columns:1fr;gap:6px;font-size:min(8.8vw,4.6vh)}
 .go{text-align:center;margin-top:6px}.go p{font-size:min(5.9vw,28px);line-height:1.2;margin-inline:auto}.go .offer{font-size:min(4.75vw,24px)}
 .btns{gap:8px;margin:8px 0 5px}.cta{flex:1;padding:12px 10px;font-size:30px}

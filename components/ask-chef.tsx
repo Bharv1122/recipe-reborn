@@ -31,6 +31,11 @@ function ChefConversation({ signedIn, loading }: { signedIn: boolean; loading: b
     pending?.abort();
   }, []);
   useEffect(() => {
+    const show = () => setOpen(true);
+    window.addEventListener('open-ask-chef', show);
+    return () => window.removeEventListener('open-ask-chef', show);
+  }, []);
+  useEffect(() => {
     if (open && historyRef.current) historyRef.current.scrollTop = historyRef.current.scrollHeight;
   }, [messages, busy, open]);
   useEffect(() => {

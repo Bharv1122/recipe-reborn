@@ -49,9 +49,9 @@ export function MealPlanDraftPreview({ id, onSaved }: { id: string; onSaved: () 
     </CardContent></Card>
     {error && <div role="alert" className="rounded-lg bg-red-50 text-red-800 p-4">{error} <Button variant="outline" disabled={Boolean(busy)} onClick={() => setRetry(value => value + 1)}>Reload preview</Button></div>}
     {!draft && !error && <p role="status">Loading preview…</p>}
-    {draft?.savedPlanId && <p className="text-white">This schedule is saved. You can still save its meals individually below.</p>}
+    {draft?.savedPlanId && <p className="text-[#1c0d00]">This schedule is saved. You can still save its meals individually below.</p>}
     {draft?.days.map(day => <div key={day.day} className="space-y-3">
-      <h3 className="capitalize text-xl font-bold text-white">{day.day}</h3>
+      <h3 className="capitalize text-xl font-bold text-[#04432e]">{day.day}</h3>
       <div className="grid gap-3 md:grid-cols-2">{Object.entries(day.meals).filter(([, meal]) => meal).map(([mealType, meal]) => {
         const key = `${day.day}:${mealType}`;
         const savedId = draft.savedMeals[key];

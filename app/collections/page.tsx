@@ -180,16 +180,16 @@ export default function CollectionsPage() {
   }
 
   return (
-    <div className="min-h-screen py-12 px-4">
+    <div className="bg-[#fff8ec] min-h-screen py-12 px-4">
       <div className="max-w-6xl mx-auto space-y-6">
         {/* Header */}
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0">
-            <h1 className="text-4xl font-bold text-white flex items-center gap-3">
+            <h1 className="text-4xl font-bold text-[#04432e] flex items-center gap-3">
               <BookOpen className="h-10 w-10" />
               My Collections
             </h1>
-            <p className="text-emerald-50/90 mt-2">
+            <p className="text-[#4c5a51] mt-2">
               Organize your recipes into collections and share them as cookbooks
             </p>
           </div>

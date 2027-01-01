@@ -91,7 +91,7 @@ export function ForgotPasswordForm() {
           </div>
           <Button
             type="submit"
-            className="w-full bg-emerald-600 hover:bg-emerald-700 text-white"
+            className="h-14 w-full rounded-[14px] bg-emerald-800 text-lg font-bold text-white hover:bg-emerald-700"
             disabled={isLoading}
           >
             {isLoading ? (

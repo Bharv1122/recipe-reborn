@@ -89,7 +89,7 @@ export function ResetPasswordForm({ token }: { token?: string }) {
             Reset links expire after an hour and can only be used once.
           </p>
           <Link href="/forgot-password">
-            <Button className="w-full bg-emerald-600 hover:bg-emerald-700 text-white">
+            <Button className="h-14 w-full rounded-[14px] bg-emerald-800 text-lg font-bold text-white hover:bg-emerald-700">
               Send a new link
             </Button>
           </Link>
@@ -157,7 +157,7 @@ export function ResetPasswordForm({ token }: { token?: string }) {
           </div>
           <Button
             type="submit"
-            className="w-full bg-emerald-600 hover:bg-emerald-700 text-white"
+            className="h-14 w-full rounded-[14px] bg-emerald-800 text-lg font-bold text-white hover:bg-emerald-700"
             disabled={isLoading}
           >
             {isLoading ? (

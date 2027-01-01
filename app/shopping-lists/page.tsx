@@ -115,13 +115,13 @@ export default function ShoppingListsPage() {
   }
 
   return (
-    <div className="min-h-screen py-12 px-4">
+    <div className="bg-[#fff8ec] min-h-screen py-12 px-4">
       <div className="max-w-7xl mx-auto space-y-6">
         {/* Header */}
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0">
-            <h1 className="text-4xl font-bold text-white">Grab the fresh stuff</h1>
-            <p className="text-emerald-50/90 mt-2">
+            <h1 className="text-4xl font-bold text-[#04432e]">Grab the fresh stuff</h1>
+            <p className="text-[#4c5a51] mt-2">
               Everything you add this week stays here until you shop.
             </p>
           </div>
@@ -159,7 +159,7 @@ export default function ShoppingListsPage() {
           <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
             {/* Sidebar - Lists */}
             <div className="min-w-0 space-y-3 lg:col-span-1">
-              <h3 className="font-semibold text-sm text-emerald-50 uppercase tracking-wide">
+              <h3 className="font-semibold text-sm text-[#4c5a51] uppercase tracking-wide">
                 Your Lists
               </h3>
               {lists.map((list) => (

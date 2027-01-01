@@ -5,7 +5,7 @@ import toast from 'react-hot-toast';
 import { addToShoppingList } from '@/lib/shopping-add';
 
 export function MenuVoice() {
-  return <div className="mx-auto mb-6 max-w-xl rounded-2xl bg-white p-4">
+  return <div className="rounded-2xl border border-[#dde5df] bg-white p-4">
     <VoiceCommand context={{ screen: 'menu' }} example="Add eggs to my shopping list" onCommand={(command) => {
       if (command.type !== 'add-new') return null;
       addToShoppingList(command.items).then(

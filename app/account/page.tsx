@@ -178,7 +178,7 @@ export default function AccountPage() {
 
   if (!userData) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
+      <div className="bg-[#fff8ec] min-h-screen flex items-center justify-center">
         <Card className="w-full max-w-md">
           <CardHeader>
             <CardTitle>Error Loading Account</CardTitle>
@@ -209,12 +209,12 @@ export default function AccountPage() {
       );
 
   return (
-    <div className="min-h-screen py-12 px-4">
+    <div className="bg-[#fff8ec] min-h-screen py-12 px-4">
       <div className="max-w-4xl mx-auto space-y-6">
         {/* Header */}
         <div className="text-center space-y-2">
-          <h1 className="text-4xl font-bold text-white">Account Dashboard</h1>
-          <p className="text-emerald-50/90">Manage your subscription and usage</p>
+          <h1 className="text-4xl font-bold text-[#04432e]">Account Dashboard</h1>
+          <p className="text-[#4c5a51]">Manage your subscription and usage</p>
         </div>
 
         {/* Subscription Status Card */}
