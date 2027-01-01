@@ -66,8 +66,19 @@ assert.equal(doubled.instructions[2], 'Add 1 cup cream and 2 tsp olive oil. Divi
 assert.equal(JSON.stringify(recipe), source, 'Scaling must preserve the original recipe for Undo.');
 const eggs = scaleDetailRecipe({ ...recipe, freshIngredients: ['2 large eggs', '1½ cups milk'], instructions: ['Whisk 2 large eggs with 1½ cups milk. Cook for 3 minutes.'] }, 4);
 assert.equal(eggs.instructions[0], 'Whisk 4 large eggs with 3 cups milk. Cook for 3 minutes.');
-assert.throws(() => scaleDetailRecipe({ ...recipe, freshIngredients: ['1 (14 oz) can tomatoes'] }, 4));
-assert.throws(() => scaleDetailRecipe({ ...recipe, freshIngredients: ['1–2 tbsp oil'] }, 4));
+// A second figure scales only when its meaning is clear; container sizes never do.
+for (const [before, after] of [
+  ['1 (14 oz) can tomatoes', '2 (14 oz) cans tomatoes'],
+  ['1/2 (14 oz) can tomatoes', '1 (14 oz) can tomatoes'],
+  ['1–2 tbsp oil', '2–4 tbsp oil'],
+  ['2 to 3 cloves garlic', '4 to 6 cloves garlic'],
+  ['1/2 cup (113g) unsalted butter, cubed', '1 cup (226g) unsalted butter, cubed'],
+  ['4 ounces (113g) dark chocolate (60-70% cacao), chopped', '8 ounces (226g) dark chocolate (60-70% cacao), chopped'],
+  ['6 oz corn, drained (1/2 of a 12oz can)', '12 oz corn, drained (1 of a 12oz can)'],
+]) assert.equal(scaleDetailRecipe({ ...recipe, freshIngredients: [before] }, 4).freshIngredients[0], after);
+for (const unclear of ['1-14 oz can tomatoes', '2 tbsp butter, plus 1 tsp for the pan', 'Juice of 2 lemons', '1 cup rice (serves 2)']) {
+  assert.throws(() => scaleDetailRecipe({ ...recipe, freshIngredients: [unclear] }, 4));
+}
 assert.equal(servingCount('4 servings'), 4);
 assert.equal(servingCount('4-6'), null);
 assert.equal(servingCount('Not specified'), null);

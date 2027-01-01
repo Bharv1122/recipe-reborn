@@ -74,29 +74,61 @@ function multiply(value: string, factor: number) {
   return String(Math.round(scaled * 1000) / 1000);
 }
 
+const container = '(?:cans?|jars?|packages?|packets?|bottles?|bags?|boxes|box|tins?|cartons?)';
+// Scales the amount a line starts with, and any second figure whose meaning is
+// clear: a weight given for the same amount, or a share of one container. A
+// container's own size never changes. Anything else still needs a person.
+function scaleLine(line: string, factor: number): { text: string; rest: string | null } {
+  const range = line.match(new RegExp(`^(${quantity})(\\s*(?:[-–]|to|or)\\s*)(${quantity})(?=\\s|[a-z])`, 'i'));
+  const packed = line.match(new RegExp(`^(${quantity})(\\s*\\(\\s*(?:about\\s+)?${quantity}[\\s-]*${units}\\s*\\)\\s*)(${container})\\b`, 'i'));
+  const single = line.match(new RegExp(`^(${quantity})(?=\\s|[a-z])`, 'i'));
+  if (!range && !packed && !single) {
+    if (/\d/.test(line)) throw new Error('A quantity is not at the start of an ingredient. Review it in Edit recipe details before changing servings.');
+    return { text: line, rest: null };
+  }
+  let head: string;
+  let tail: string;
+  if (packed) {
+    const amount = multiply(packed[1], factor);
+    const plural = /s$/i.test(packed[3]) || /^(?:0?[.]\d+|[½⅓⅔¼¾⅛⅜⅝⅞]|1)$/.test(amount) ? packed[3] : `${packed[3]}${/x$/i.test(packed[3]) ? 'es' : 's'}`;
+    head = `${amount}${packed[2]}${plural}`;
+    tail = line.slice(packed[0].length);
+  } else if (range) {
+    tail = line.slice(range[0].length);
+    // "1-14 oz can" is one can, not a range.
+    if (new RegExp(`^[\\s-]*${units}\\s+${container}\\b`, 'i').test(tail)) throw new Error('This recipe has a range or package-size quantity. Edit recipe details to review the quantities first.');
+    head = `${multiply(range[1], factor)}${range[2]}${multiply(range[3], factor)}`;
+  } else {
+    head = multiply(single![1], factor);
+    tail = line.slice(single![0].length);
+  }
+  let unclear = tail.replace(/\b\d+(?:\.\d+)?[ -]*(?:inch(?:es)?|cm|mm)[ -]*(?:pieces?|cubes?|chunks?|slices?|thick)\b/gi, '')
+    .replace(/\d+(?:\.\d+)?(?:\s*[-–]\s*\d+(?:\.\d+)?)?\s*%/g, '');
+  if (!packed) {
+    const equivalent = new RegExp(`^(\\s*${units}\\.?\\s*\\(\\s*(?:(?:about|approximately|approx\\.?|~)\\s*)?)(${quantity})(\\s*${units}\\s*\\))`, 'i');
+    unclear = unclear.replace(equivalent, '$1$3');
+    tail = tail.replace(equivalent, (_, before, amount, after) => `${before}${multiply(amount, factor)}${after}`);
+  }
+  const share = new RegExp(`\\((${quantity})(\\s+of\\s+(?:an?|one|the)\\s+)(${quantity}[\\s-]*${units})(\\s+${container}\\s*\\))`, 'i');
+  unclear = unclear.replace(share, '');
+  tail = tail.replace(share, (_, amount, of, size, kind) => `(${multiply(amount, factor)}${of}${size}${kind}`);
+  if (/\d/.test(unclear)) throw new Error('An ingredient has multiple quantities. Review them in Edit recipe details before changing servings.');
+  return { text: `${head}${tail}`, rest: packed ? null : tail.trim() };
+}
+
 export function scaleDetailRecipe(recipe: DetailRecipe, count: number): DetailRecipe {
   const original = servingCount(recipe.servings);
   if (!original || !Number.isInteger(count) || count < 1 || count > 100) throw new Error('Enter a whole serving count from 1 to 100 first.');
   if (count === original) return recipe;
   const factor = count / original;
-  const prefix = new RegExp(`^(${quantity})(?=\\s|[a-z])`, 'i');
   const countedFoods = new Set<string>();
   const freshIngredients = recipe.freshIngredients.map(line => {
-    const normalized = normalizedQuantities(line);
-    // Ranges and package sizes need manual review rather than guessing.
-    if (new RegExp(`^${quantity}\\s*(?:[-–]|to|or)\\s*${quantity}`, 'i').test(normalized) || /^\d+\s*\(/.test(normalized)) throw new Error('This recipe has a range or package-size quantity. Edit recipe details to review the quantities first.');
-    const match = normalized.match(prefix);
-    if (!match && /\d/.test(normalized)) throw new Error('A quantity is not at the start of an ingredient. Review it in Edit recipe details before changing servings.');
-    if (match) {
-      const rest = normalized.slice(match[0].length).trim();
-      const quantityText = rest.replace(/\b\d+(?:\.\d+)?[ -]*(?:inch(?:es)?|cm|mm)[ -]*(?:pieces?|cubes?|chunks?|slices?|thick)\b/gi, '');
-      if (/\d/.test(quantityText)) throw new Error('An ingredient has multiple quantities. Review them in Edit recipe details before changing servings.');
-      if (!new RegExp(`^${units}\\b`, 'i').test(rest)) {
-        const noun = rest.replace(/^(?:small|medium|large|whole|fresh)\s+/i, '').match(/^[a-z]+/i)?.[0];
-        if (noun && !/^(inch|cm|piece|slice|minute|can|jar|package)s?$/i.test(noun)) countedFoods.add(noun.replace(/s$/, ''));
-      }
+    const { text, rest } = scaleLine(normalizedQuantities(line), factor);
+    if (rest && !new RegExp(`^${units}\\b`, 'i').test(rest)) {
+      const noun = rest.replace(/^(?:small|medium|large|whole|fresh)\s+/i, '').match(/^[a-z]+/i)?.[0];
+      if (noun && !/^(inch|cm|piece|slice|minute|can|jar|package)s?$/i.test(noun)) countedFoods.add(noun.replace(/s$/, ''));
     }
-    return normalized.replace(prefix, value => multiply(value, factor));
+    return text;
   });
   // Scale food measurements in directions, not temperature, time or step numbers.
   const measurement = new RegExp(`(${quantity})(\\s*${units}\\b)`, 'gi');
