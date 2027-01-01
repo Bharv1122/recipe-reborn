@@ -59,43 +59,43 @@ export default async function PublicRecipePage({ params }: PageProps) {
   const related = PUBLIC_RECIPES.filter((other) => other.slug !== recipe.slug).slice(0, 3);
 
   return (
-    <div className="min-h-screen">
+    <div className="min-h-screen bg-[#fff8ec] text-[#1c0d00]">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }}
       />
-      <article className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-        <nav className="mb-6 text-sm text-emerald-50/90">
-          <Link href="/homemade" className="underline hover:text-white">
+      <article className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10">
+        <nav className="mb-6 text-sm text-[#04432e]">
+          <Link href="/homemade" className="underline hover:text-[#066344]">
             Homemade versions
           </Link>
           <span className="mx-2">/</span>
           <span>{recipe.title}</span>
         </nav>
 
-        <div className="bg-white rounded-lg shadow-lg p-6 sm:p-8 space-y-8">
+        <div className="space-y-4 [&>header]:rounded-[20px] [&>header]:bg-[#ffd23f] [&>header]:p-5 sm:[&>header]:p-8 [&>section]:rounded-2xl [&>section]:border [&>section]:border-[#dde5df] [&>section]:bg-white [&>section]:p-5">
           <header>
-            <p className="text-sm font-medium text-emerald-700">Replaces {recipe.replaces}</p>
-            <h1 className="mt-1 text-3xl sm:text-4xl font-bold text-gray-900">{recipe.title}</h1>
+            <p className="text-sm font-medium text-[#04432e]">Replaces {recipe.replaces}</p>
+            <h1 className="mt-2 text-4xl sm:text-5xl font-bold text-[#04432e] leading-tight [overflow-wrap:anywhere]">{recipe.title}</h1>
             <p className="mt-3 text-gray-700 leading-relaxed">{recipe.description}</p>
             <dl className="mt-5 grid grid-cols-3 gap-3 text-center text-sm">
-              <div className="rounded-md bg-emerald-50 p-3">
-                <dt className="text-gray-500">Prep</dt>
+              <div className="rounded-xl bg-white p-2 sm:p-3">
+                <dt className="text-gray-700">Prep</dt>
                 <dd className="font-semibold text-gray-900">{recipe.prepMinutes} min</dd>
               </div>
-              <div className="rounded-md bg-emerald-50 p-3">
-                <dt className="text-gray-500">Cook</dt>
+              <div className="rounded-xl bg-white p-2 sm:p-3">
+                <dt className="text-gray-700">Cook</dt>
                 <dd className="font-semibold text-gray-900">{recipe.cookMinutes} min</dd>
               </div>
-              <div className="rounded-md bg-emerald-50 p-3">
-                <dt className="text-gray-500">Makes</dt>
+              <div className="rounded-xl bg-white p-2 sm:p-3">
+                <dt className="text-gray-700">Makes</dt>
                 <dd className="font-semibold text-gray-900">{recipe.yield}</dd>
               </div>
             </dl>
           </header>
 
           <section>
-            <h2 className="text-xl font-semibold text-gray-900 mb-2">What the packaged version often contains</h2>
+            <h2 className="text-2xl font-bold text-[#04432e] mb-2">What the packaged version often contains</h2>
             <p className="text-gray-700 mb-3">
               Labels vary by brand, but {recipe.replaces} commonly list ingredients like these:
             </p>
@@ -109,8 +109,8 @@ export default async function PublicRecipePage({ params }: PageProps) {
           </section>
 
           <section>
-            <h2 className="text-xl font-semibold text-gray-900 mb-3">Ingredients</h2>
-            <ul className="list-disc list-inside space-y-1 text-gray-800">
+            <h2 className="text-2xl font-bold text-[#04432e] mb-3">Ingredients</h2>
+            <ul className="list-disc pl-5 space-y-2 text-lg text-gray-800 marker:text-[#04432e]">
               {recipe.ingredients.map((ingredient) => (
                 <li key={ingredient}>{ingredient}</li>
               ))}
@@ -118,8 +118,8 @@ export default async function PublicRecipePage({ params }: PageProps) {
           </section>
 
           <section>
-            <h2 className="text-xl font-semibold text-gray-900 mb-3">Instructions</h2>
-            <ol className="list-decimal list-inside space-y-2 text-gray-800">
+            <h2 className="text-2xl font-bold text-[#04432e] mb-3">Instructions</h2>
+            <ol className="list-decimal pl-6 space-y-4 text-lg text-gray-800 marker:font-bold marker:text-[#04432e]">
               {recipe.steps.map((step) => (
                 <li key={step}>{step}</li>
               ))}
@@ -127,8 +127,8 @@ export default async function PublicRecipePage({ params }: PageProps) {
           </section>
 
           <section>
-            <h2 className="text-xl font-semibold text-gray-900 mb-3">Tips</h2>
-            <ul className="list-disc list-inside space-y-1 text-gray-800">
+            <h2 className="text-2xl font-bold text-[#04432e] mb-3">Tips</h2>
+            <ul className="list-disc pl-5 space-y-2 text-lg text-gray-800 marker:text-[#04432e]">
               {recipe.tips.map((tip) => (
                 <li key={tip}>{tip}</li>
               ))}
@@ -136,14 +136,14 @@ export default async function PublicRecipePage({ params }: PageProps) {
           </section>
 
           <section className="rounded-lg bg-emerald-50 p-6 text-center">
-            <h2 className="text-xl font-semibold text-gray-900">Want the fresh version of your own product?</h2>
+            <h2 className="text-2xl font-bold text-[#04432e]">Want the fresh version of your own product?</h2>
             <p className="mt-2 text-gray-700">
               Snap a photo of any ingredient label and Recipe Reborn turns it into a homemade recipe, with vegan,
               keto and gluten-free options. Three recipes a month are free.
             </p>
             <Link
               href="/generator"
-              className="mt-4 inline-block rounded-md bg-emerald-600 px-6 py-3 text-white font-medium hover:bg-emerald-700"
+              className="mt-4 inline-block rounded-xl bg-[#04432e] px-6 py-3 text-white font-medium hover:bg-emerald-700"
             >
               Transform a label free
             </Link>
@@ -151,16 +151,16 @@ export default async function PublicRecipePage({ params }: PageProps) {
         </div>
 
         <section className="mt-10">
-          <h2 className="text-xl font-semibold text-white mb-4 drop-shadow-sm">More homemade versions</h2>
+          <h2 className="text-2xl font-bold text-[#04432e] mb-4">More homemade versions</h2>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             {related.map((other) => (
               <Link
                 key={other.slug}
                 href={`/homemade/${other.slug}`}
-                className="block bg-white rounded-lg shadow p-4 hover:shadow-lg transition-shadow"
+                className="block bg-white rounded-2xl border border-[#dde5df] p-4 hover:shadow-lg transition-shadow"
               >
                 <p className="font-semibold text-gray-900">{other.title}</p>
-                <p className="mt-1 text-sm text-emerald-700">Replaces {other.replaces}</p>
+                <p className="mt-1 text-sm text-[#04432e]">Replaces {other.replaces}</p>
               </Link>
             ))}
           </div>
