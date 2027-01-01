@@ -118,14 +118,14 @@ export default function ShoppingListsPage() {
     <div className="bg-[#fff8ec] min-h-screen py-12 px-4">
       <div className="max-w-7xl mx-auto space-y-6">
         {/* Header */}
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-4 rounded-[20px] bg-[#ffd23f] p-5 sm:p-7 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0">
             <h1 className="text-4xl font-bold text-[#04432e]">Grab the fresh stuff</h1>
             <p className="text-[#4c5a51] mt-2">
               Everything you add this week stays here until you shop.
             </p>
           </div>
-          <Button onClick={handleCreateList} size="lg" className="w-full bg-[#ffd23f] font-bold text-[#1c0d00] hover:bg-[#ffdc6b] sm:w-auto">
+          <Button onClick={handleCreateList} size="lg" className="w-full min-h-[56px] rounded-xl bg-[#04432e] text-lg font-bold text-white hover:bg-[#066344] sm:w-auto">
             <Plus className="mr-2 h-5 w-5" />
             New List
           </Button>
