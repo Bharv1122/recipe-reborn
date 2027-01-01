@@ -112,7 +112,7 @@ export function RecipePresentation({ recipe: original, dietaryTags, comparison,
     }
   };
   const detectedAdditives = comparison?.detectedAdditives ?? [];
-  return <div className="space-y-6" data-recipe-presentation>
+  return <div className="space-y-5 rounded-2xl bg-[#fff8ec] p-2 sm:p-4" data-recipe-presentation>
     {/* Truthful transformation reveal: detected source items vs generated output. */}
     {comparison?.source === 'label' && (
       <div className="rounded-xl border border-emerald-200 overflow-hidden">
@@ -260,9 +260,9 @@ export function RecipePresentation({ recipe: original, dietaryTags, comparison,
     <VoiceCommand context={{ screen: 'recipe', items: recipe.freshIngredients, picking }} example={picking ? 'I already have butter' : 'Make it for six'} disabled={adding} onCommand={onCommand} />
 
     {/* Ingredients */}
-    <div>
+    <div className="rounded-2xl border border-[#dde5df] bg-white p-4">
       <div className="flex items-center gap-3 mb-1">
-        <h3 className="text-lg font-semibold text-gray-900">Fresh Ingredients</h3>
+        <h3 className="text-2xl font-bold text-[#04432e]">Fresh Ingredients</h3>
         {isRegeneratingWithSubstitute && (
           <div className="flex items-center gap-2 text-sm text-emerald-600 animate-pulse">
             <Loader2 className="h-4 w-4 animate-spin" />
@@ -299,15 +299,15 @@ export function RecipePresentation({ recipe: original, dietaryTags, comparison,
     </div>
 
     {/* Instructions */}
-    <div>
-      <h3 className="text-lg font-semibold text-gray-900 mb-3">Instructions</h3>
+    <div className="rounded-2xl border border-[#dde5df] bg-white p-4">
+      <h3 className="text-2xl font-bold text-[#04432e] mb-3">Instructions</h3>
       <ol className="space-y-3">
         {recipe?.instructions?.map?.((instruction, index) => (
           <li key={index} className="flex items-start gap-3">
-            <span className="flex-shrink-0 w-6 h-6 bg-emerald-600 text-white rounded-full flex items-center justify-center text-sm font-medium">
+            <span className="flex-shrink-0 w-8 h-8 bg-[#ffd23f] text-[#04432e] rounded-full flex items-center justify-center text-sm font-medium">
               {index + 1}
             </span>
-            <span className="text-gray-700 pt-0.5">{instruction}</span>
+            <span className="text-lg text-gray-800 pt-0.5">{instruction}</span>
           </li>
         ))}
       </ol>
