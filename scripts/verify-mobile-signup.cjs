@@ -69,6 +69,7 @@ function find(node, predicate) {
       '@/services/auth-storage': 'export const getSessionRevision=()=>0; export const clearRegisteredPushToken=async()=>{},clearTokens=async()=>{},readRegisteredPushToken=async()=>null,readTokens=async()=>null,saveCachedUser=async()=>true,saveTokens=async()=>true;',
       '@/services/shopping-cache': 'export const clearShoppingCache=async()=>{};',
       '@/services/session-recovery': 'export const restoreStoredSession=async()=>null;',
+      '@/services/google-sign-in': 'export const requestGoogleIdentity=async()=>null,clearGoogleSession=async()=>{};',
     });
     const auth = provider.AuthProvider({ children: null }).props.value;
     await auth.signUp('adult@example.com', 'synthetic-password', 'CODE', true);
