@@ -147,7 +147,7 @@ export function GuestScan() {
             type="button"
             onClick={() => fileInputRef.current?.click()}
             disabled={scanning || loading}
-            className="w-full bg-orange-500 hover:bg-orange-600 text-white text-base py-6 mb-3"
+            className="w-full bg-[#ffd23f] hover:bg-[#ffdc6b] text-[#1c0d00] font-bold text-base py-6 mb-3"
           >
             {scanning ? (
               <>

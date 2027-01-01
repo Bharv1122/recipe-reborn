@@ -1,5 +1,6 @@
 import { getVerifiedServerSession } from '@/lib/verified-session';
 import { redirect } from 'next/navigation';
+import { MenuVoice } from './_components/menu-voice';
 import { RecipeGenerator } from './_components/recipe-generator';
 import { PartnerWelcome } from '@/app/_components/partner-welcome';
 import { prisma } from '@/lib/db';
@@ -41,6 +42,7 @@ export default async function GeneratorPage() {
         {/* Greets a partner-offer member once, on the page they land on
             straight after signup. */}
         <PartnerWelcome />
+        <MenuVoice />
         <RecipeGenerator
           savedRecipeCount={savedRecipeCount}
           recentIngredients={recentIngredients}

@@ -10,6 +10,7 @@ import toast from 'react-hot-toast';
 import { ShoppingListCard } from './_components/shopping-list-card';
 import { ShoppingListView } from './_components/shopping-list-view';
 import { CreateListDialog } from './_components/create-list-dialog';
+import { chooseShoppingList, chosenShoppingList } from '@/lib/shopping-add';
 import { AuthenticatedPageLoading, SessionRequiredState } from '@/components/authenticated-page-state';
 
 interface ShoppingList {
@@ -55,8 +56,7 @@ export default function ShoppingListsPage() {
         setLists(data);
         setSelectedList((currentList) => {
           if (data.length === 0) return null;
-          if (!currentList) return data[0];
-          return data.find((list: ShoppingList) => list.id === currentList.id) || data[0];
+          return data.find((list: ShoppingList) => list.id === currentList?.id) || chosenShoppingList<ShoppingList>(data) || data[0];
         });
       } else {
         toast.error('Failed to load shopping lists');
@@ -105,7 +105,8 @@ export default function ShoppingListsPage() {
     fetchLists();
   };
 
-  if (status === 'loading' || (status === 'authenticated' && loading)) {
+  // Refreshing after a change keeps the list, and any spoken reply, on screen.
+  if (status === 'loading' || (status === 'authenticated' && loading && lists.length === 0)) {
     return <AuthenticatedPageLoading label="your shopping lists" />;
   }
 
@@ -119,12 +120,12 @@ export default function ShoppingListsPage() {
         {/* Header */}
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0">
-            <h1 className="text-4xl font-bold text-white">Shopping Lists</h1>
+            <h1 className="text-4xl font-bold text-white">Grab the fresh stuff</h1>
             <p className="text-emerald-50/90 mt-2">
-              Organize your grocery shopping and check off items
+              Everything you add this week stays here until you shop.
             </p>
           </div>
-          <Button onClick={handleCreateList} size="lg" className="w-full sm:w-auto">
+          <Button onClick={handleCreateList} size="lg" className="w-full bg-[#ffd23f] font-bold text-[#1c0d00] hover:bg-[#ffdc6b] sm:w-auto">
             <Plus className="mr-2 h-5 w-5" />
             New List
           </Button>
@@ -158,7 +159,7 @@ export default function ShoppingListsPage() {
           <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
             {/* Sidebar - Lists */}
             <div className="min-w-0 space-y-3 lg:col-span-1">
-              <h3 className="font-semibold text-sm text-muted-foreground uppercase tracking-wide">
+              <h3 className="font-semibold text-sm text-emerald-50 uppercase tracking-wide">
                 Your Lists
               </h3>
               {lists.map((list) => (
@@ -166,7 +167,7 @@ export default function ShoppingListsPage() {
                   key={list.id}
                   list={list}
                   isSelected={selectedList?.id === list.id}
-                  onClick={() => setSelectedList(list)}
+                  onClick={() => { chooseShoppingList(list.id); setSelectedList(list); }}
                   onDelete={() => handleDeleteList(list.id)}
                 />
               ))}

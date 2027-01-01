@@ -171,7 +171,7 @@ export default function MealPlannerPage() {
                 </div>
               </div>
               <Link href="/pricing">
-                <Button className="bg-orange-500 hover:bg-orange-600 text-white whitespace-nowrap">
+                <Button className="bg-[#ffd23f] hover:bg-[#ffdc6b] text-[#1c0d00] font-bold whitespace-nowrap">
                   <Crown className="mr-2 h-4 w-4" />
                   Upgrade to Premium
                 </Button>

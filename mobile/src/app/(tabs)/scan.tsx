@@ -138,7 +138,7 @@ export default function ScanScreen() {
   return <Screen>
     <ScrollView contentContainerStyle={styles.content}>
       <View accessibilityRole="radiogroup" style={styles.modes}>
-        {([['barcode', 'Scan barcode'], ['label', 'Photograph ingredient label']] as const).map(([value, label]) =>
+        {([['barcode', 'Barcode'], ['label', 'Ingredient label']] as const).map(([value, label]) =>
           <Pressable
             key={value}
             accessibilityRole="radio"
@@ -151,8 +151,8 @@ export default function ScanScreen() {
           </Pressable>)}
       </View>
       {!product && !photoUri ? <>
-        <Text style={styles.title}>{mode === 'barcode' ? 'Point at the barcode' : 'Photograph the ingredient list'}</Text>
-        <Text style={styles.body}>{mode === 'barcode' ? 'Hold the package steady. We will look it up automatically.' : 'Turn the package to its ingredients. Keep the words close, clear and well lit.'}</Text>
+        <Text style={styles.title}>Show me the label</Text>
+        <Text style={styles.body}>{mode === 'barcode' ? 'Center the barcode. It scans by itself. No barcode? Tap Ingredient label and take a photo of the list.' : 'Turn the package to its ingredients. Keep the words close, clear and well lit.'}</Text>
       </> : null}
 
       {focused && !photoUri && !product ? <View style={styles.cameraWrap}>
@@ -167,6 +167,7 @@ export default function ScanScreen() {
           barcodeScannerSettings={{ barcodeTypes: ['ean13', 'ean8', 'upc_a', 'upc_e'] }}
           onBarcodeScanned={mode === 'barcode' && !scanned ? scanBarcode : undefined}
         />
+        <View pointerEvents="none" style={styles.frame} />
         <Text style={styles.guide}>{mode === 'barcode' ? 'Center the barcode in the frame' : `Photograph the ${mode}`}</Text>
       </View> : null}
 
@@ -200,11 +201,11 @@ export default function ScanScreen() {
 }
 
 const styles = StyleSheet.create({
-  content: { gap: 14, paddingBottom: 30 }, modes: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
-  mode: { minHeight: 44, justifyContent: 'center', borderWidth: 1, borderColor: colors.line, backgroundColor: colors.white, borderRadius: 18, paddingVertical: 8, paddingHorizontal: 13 },
-  modeActive: { backgroundColor: colors.green, borderColor: colors.green }, modeText: { color: colors.ink, textTransform: 'capitalize', fontWeight: '700' }, modeTextActive: { color: colors.white },
-  cameraWrap: { height: 390, borderRadius: 20, overflow: 'hidden', backgroundColor: '#000' }, camera: { flex: 1 },
+  content: { gap: 14, paddingBottom: 30 }, modes: { flexDirection: 'row', gap: 4, padding: 4, borderRadius: 16, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.white },
+  mode: { flex: 1, minHeight: 48, justifyContent: 'center', alignItems: 'center', borderRadius: 12, padding: 8 },
+  modeActive: { backgroundColor: colors.greenDark }, modeText: { color: colors.ink, textAlign: 'center', fontSize: 16, fontWeight: '700' }, modeTextActive: { color: colors.white },
+  cameraWrap: { height: 390, borderRadius: 20, overflow: 'hidden', backgroundColor: '#000' }, camera: { flex: 1 }, frame: { position: 'absolute', top: '16%', bottom: '22%', left: '10%', right: '10%', borderWidth: 4, borderStyle: 'dashed', borderColor: colors.yellow, borderRadius: 14 },
   guide: { position: 'absolute', bottom: 16, alignSelf: 'center', color: colors.white, backgroundColor: '#000A', paddingVertical: 8, paddingHorizontal: 14, borderRadius: 16 },
   preview: { width: '100%', height: 240, borderRadius: 12, resizeMode: 'cover' },
-  title: { fontSize: 18, fontWeight: '800', color: colors.ink }, body: { color: colors.muted, lineHeight: 21 }, status: { color: colors.green, fontWeight: '700', textAlign: 'center' },
+  title: { fontSize: 24, fontWeight: '800', color: colors.greenDark }, body: { color: colors.muted, lineHeight: 21 }, status: { color: colors.green, fontWeight: '700', textAlign: 'center' },
 });

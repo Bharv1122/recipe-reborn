@@ -68,7 +68,7 @@ function multiply(value: string, factor: number) {
   const scaled = parsed * factor;
   const whole = Math.floor(scaled);
   const remainder = scaled - whole;
-  const common: [number, string][] = [[0, ''], [1/8, '⅛'], [1/4, '¼'], [1/3, '⅓'], [1/2, '½'], [2/3, '⅔'], [3/4, '¾'], [7/8, '⅞'], [1, '']];
+  const common: [number, string][] = [[0, ''], [1/8, '⅛'], [1/4, '¼'], [1/3, '⅓'], [3/8, '⅜'], [1/2, '½'], [5/8, '⅝'], [2/3, '⅔'], [3/4, '¾'], [7/8, '⅞'], [1, '']];
   const near = common.find(([fraction]) => Math.abs(remainder - fraction) < 0.001);
   if (near) return near[0] === 1 ? String(whole + 1) : `${whole || !near[1] ? whole : ''}${near[1]}`;
   return String(Math.round(scaled * 1000) / 1000);

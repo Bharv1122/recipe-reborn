@@ -16,8 +16,8 @@ function removeRecorderClip(recorder: { uri: string | null }) {
   try { removeClip(recorder.uri); } catch { /* The native recorder may already be released on unmount. */ }
 }
 
-export function VoiceInput({ label, disabled, onTranscript, onBusyChange }: {
-  label: string; disabled?: boolean; onTranscript(text: string): void; onBusyChange(busy: boolean): void;
+export function VoiceInput({ label, disabled, command, onTranscript, onBusyChange }: {
+  label: string; disabled?: boolean; command?: boolean; onTranscript(text: string): void; onBusyChange(busy: boolean): void;
 }) {
   const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
   const navigation = useNavigation();
@@ -86,7 +86,7 @@ export function VoiceInput({ label, disabled, onTranscript, onBusyChange }: {
       const result = await apiRequest<{ text: string }>('/api/transcribe-audio', { method: 'POST', body: form, signal: controller.signal });
       if (!active.current || current !== operation.current) return;
       if (!result.text?.trim()) throw new Error('No speech was heard. Please try again or type your words.');
-      onTranscript(result.text.trim()); setNotice('Your words are ready. Review them before continuing.');
+      onTranscript(result.text.trim()); if (!command) setNotice('Your words are ready. Review them before continuing.');
     } catch (value) {
       if (active.current && current === operation.current) setError(value instanceof Error ? value.message : 'Voice could not be read. Please try again or type.');
     } finally {
@@ -132,7 +132,7 @@ export function VoiceInput({ label, disabled, onTranscript, onBusyChange }: {
   };
 
   return <View style={styles.container}>
-    <Button label={phase === 'recording' ? 'Stop and use my words' : phase === 'transcribing' ? 'Reading your words…' : phase === 'canceling' ? 'Canceling…' : label} secondary loading={phase === 'starting' || phase === 'transcribing' || phase === 'canceling'} disabled={disabled && phase === 'idle'} onPress={phase === 'recording' ? finish : start} />
+    <Button label={phase === 'recording' ? command ? 'Done talking' : 'Stop and use my words' : phase === 'transcribing' ? 'Reading your words…' : phase === 'canceling' ? 'Canceling…' : label} secondary loading={phase === 'starting' || phase === 'transcribing' || phase === 'canceling'} disabled={disabled && phase === 'idle'} onPress={phase === 'recording' ? finish : start} />
     {phase === 'recording' ? <Text accessibilityLiveRegion="polite" style={styles.note}>Listening. Speak naturally; recording stops after one minute.</Text> : null}
     {phase !== 'idle' && phase !== 'canceling' ? <Button label="Cancel voice input" secondary onPress={() => { void cancel(); }} /> : null}
     {notice ? <Text accessibilityLiveRegion="polite" style={styles.note}>{notice}</Text> : null}

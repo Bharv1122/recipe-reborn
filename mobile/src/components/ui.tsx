@@ -26,8 +26,8 @@ export function Field(props: TextInputProps) {
   </View>;
 }
 
-export function Button({ label, onPress, loading, secondary, disabled }: {
-  label: string; onPress(): void; loading?: boolean; secondary?: boolean; disabled?: boolean;
+export function Button({ label, onPress, loading, secondary, accent, disabled }: {
+  label: string; onPress(): void; loading?: boolean; secondary?: boolean; accent?: boolean; disabled?: boolean;
 }) {
   const unavailable = Boolean(disabled || loading);
   return (
@@ -37,10 +37,10 @@ export function Button({ label, onPress, loading, secondary, disabled }: {
       accessibilityState={{ busy: Boolean(loading), disabled: unavailable }}
       disabled={unavailable}
       onPress={onPress}
-      style={({ pressed }) => [styles.button, secondary && styles.secondary, pressed && styles.pressed, unavailable && styles.disabled]}
+      style={({ pressed }) => [styles.button, secondary && styles.secondary, accent && styles.accent, pressed && styles.pressed, unavailable && styles.disabled]}
     >
-      {loading ? <ActivityIndicator color={secondary ? colors.green : colors.white} /> :
-        <Text style={[styles.buttonText, secondary && styles.secondaryText]}>{label}</Text>}
+      {loading ? <ActivityIndicator color={accent ? colors.brown : secondary ? colors.greenDark : colors.white} /> :
+        <Text style={[styles.buttonText, secondary && styles.secondaryText, accent && styles.accentText]}>{label}</Text>}
     </Pressable>
   );
 }
@@ -57,11 +57,12 @@ const styles = StyleSheet.create({
   passwordToggle: { position: 'absolute', right: 2, top: 2, bottom: 2, minWidth: 64, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   passwordToggleText: { color: colors.green, fontWeight: '700' },
   field: { minHeight: 50, borderWidth: 1, borderColor: colors.line, borderRadius: 12, paddingHorizontal: 14, color: colors.ink, backgroundColor: colors.white },
-  button: { minHeight: 50, borderRadius: 12, backgroundColor: colors.green, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
-  secondary: { backgroundColor: colors.white, borderWidth: 1, borderColor: colors.green },
+  button: { minHeight: 52, borderRadius: 14, backgroundColor: colors.greenDark, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
+  secondary: { backgroundColor: colors.white, borderWidth: 2, borderColor: colors.greenDark },
+  accent: { backgroundColor: colors.yellow },
   pressed: { opacity: 0.82 },
   disabled: { opacity: 0.5 },
-  buttonText: { color: colors.white, fontSize: 16, fontWeight: '700' },
-  secondaryText: { color: colors.green },
+  buttonText: { color: colors.white, fontSize: 17, fontWeight: '700', textAlign: 'center' },
+  secondaryText: { color: colors.greenDark }, accentText: { color: colors.brown },
   error: { color: colors.danger, fontSize: 14 },
 });

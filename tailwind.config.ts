@@ -1,4 +1,5 @@
 import type { Config } from 'tailwindcss';
+import colors from 'tailwindcss/colors';
 
 const config: Config = {
   darkMode: ['class'],
@@ -20,6 +21,8 @@ const config: Config = {
         sm: 'calc(var(--radius) - 4px)',
       },
       colors: {
+        // Buttons and links use the brand greens instead of the stock ones.
+        emerald: { ...colors.emerald, 600: '#0b6b3a', 700: '#04533a', 800: '#04432e' },
         background: 'hsl(var(--background))',
         foreground: 'hsl(var(--foreground))',
         card: {

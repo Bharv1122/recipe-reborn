@@ -1580,6 +1580,7 @@ export function RecipeGenerator({ savedRecipeCount = 0, recentIngredients = [], 
               onSubstituteIngredient={isSaving ? undefined : handleSubstituteIngredient}
               isRegeneratingWithSubstitute={isRegeneratingWithSubstitute}
               substituteName={substitutionInfo?.substitute}
+              onSave={isSaved || isSaving || isLoadingNutrition || isLoadingCost ? undefined : () => void saveRecipe()}
             />
 
             {/* Dietary Customization Buttons */}

@@ -23,6 +23,7 @@ export interface ShoppingItem {
   quantity: string | null;
   unit: string | null;
   category: string | null;
+  recipeTitle?: string | null;
   checked: boolean;
   order: number;
 }

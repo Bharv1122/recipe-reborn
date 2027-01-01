@@ -1,6 +1,8 @@
 import Link from 'next/link';
 import Image from 'next/image';
 import { Button } from '@/components/ui/button';
+import { ColorThemeSelector } from '@/components/color-theme-selector';
+import { ChaseHero } from './_components/chase-hero';
 import { Sparkles, Heart, Leaf } from 'lucide-react';
 import { getVerifiedServerSession } from '@/lib/verified-session';
 import { GuestScan } from './_components/guest-scan';
@@ -12,76 +14,14 @@ export default async function HomePage() {
 
   return (
     <div className="min-h-screen">
-      {/* Hero Section */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-12">
-        <div className="text-center space-y-4 sm:space-y-8">
-          <h1 className="sr-only">Recipe Reborn</h1>
-          {/* Emblem: cropped to the artwork and edge-faded so it melts into the
-              matching page green; the wordmark below is a transparent PNG.
-              Deliberately small on phones — the guest-scan box below is the real
-              hero and has to clear the fold on a 375×812 screen. */}
-          <div
-            className="mx-auto w-full max-w-[13rem] sm:max-w-lg aspect-[4/3] overflow-hidden [mask-image:radial-gradient(ellipse_68%_75%_at_50%_50%,black_52%,transparent_78%)]"
-          >
-            <Image
-              src="/logo.png"
-              alt="Recipe Reborn — fresh vegetables bursting from a chef's hat"
-              width={520}
-              height={520}
-              priority
-              className="w-full h-auto object-cover object-top -translate-y-[2%]"
-            />
-          </div>
-          <div
-            aria-hidden="true"
-            /* No pill behind the wordmark — it sits straight on the page green.
-               The drop shadow replaces the old white plate for legibility, since
-               orange on green has far less contrast than orange on white. */
-            className="mx-auto -mt-4 w-fit px-2 py-1 font-serif text-4xl font-bold italic leading-none [text-shadow:0_2px_8px_rgba(0,0,0,0.45)] sm:-mt-6 sm:px-3 sm:text-6xl"
-          >
-            <span className="text-orange-600">Recipe</span>
-            <span className="text-orange-600">Reborn</span>
-          </div>
-          <p className="text-base sm:text-2xl text-white max-w-3xl mx-auto drop-shadow-sm">
-            Snap a photo of any ingredient label — or scan the barcode — and watch AI turn
-            that processed product into a fresh, homemade recipe in seconds.
-          </p>
+      <ChaseHero signedIn={Boolean(session)} />
 
-          {/* Guest funnel — let anyone try the transformation before signing up.
-              Sits ABOVE the auth buttons on purpose: for a cold visitor the free
-              demo is the call to action, and Sign In is for people who already
-              converted (it's also in the header). */}
-          {!session && (
-            <div className="pt-1 sm:pt-2">
-              <GuestScan />
-            </div>
-          )}
-
-          <div className="flex items-center justify-center gap-4 pt-2 sm:pt-6">
-            {session ? (
-              <Link href="/generator">
-                <Button size="lg" className="bg-emerald-600 hover:bg-emerald-700 text-white text-lg px-8">
-                  <Sparkles className="mr-2 h-5 w-5" />
-                  Generate Recipe
-                </Button>
-              </Link>
-            ) : (
-              <>
-                <Link href="/signup">
-                  <Button size="lg" className="bg-emerald-600 hover:bg-emerald-700 text-white text-lg px-8">
-                    Get Started
-                  </Button>
-                </Link>
-                <Link href="/login">
-                  <Button size="lg" variant="outline" className="text-lg px-8 bg-transparent border-white text-white hover:bg-white hover:text-emerald-700">
-                    Sign In
-                  </Button>
-                </Link>
-              </>
-            )}
-          </div>
-        </div>
-      </section>
+      {/* "Try now" lands here: a full recipe first, then the sign-up offer. */}
+      {!session && (
+        <section id="try" className="scroll-mt-4 px-4 py-8 sm:py-12">
+          <GuestScan />
+        </section>
+      )}
 
       {/* See It in Action — animated demo + every input method */}
       <LandingDemo />
@@ -124,18 +64,18 @@ export default async function HomePage() {
 
       {/* CTA Section */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20">
-        <div className="bg-gradient-to-r from-emerald-600 to-orange-500 rounded-2xl shadow-2xl p-12 text-center">
-          <h2 className="text-3xl font-bold text-white mb-4">
+        <div className="rounded-2xl bg-[#ffd23f] p-8 text-center shadow-2xl sm:p-12">
+          <h2 className="text-3xl font-bold text-[#04432e] mb-4">
             Ready to Transform Your Cooking?
           </h2>
-          <p className="text-xl text-white/90 mb-8 max-w-2xl mx-auto">
+          <p className="text-xl text-[#1c0d00] mb-8 max-w-2xl mx-auto">
             Every packaged product in your kitchen has a fresher version. Find out what
             yours looks like — see a complete recipe before signing up. Free accounts include
             3 recipes a month, no card required.
           </p>
           {!session && (
             <Link href="/signup">
-              <Button size="lg" className="bg-white text-emerald-600 hover:bg-gray-100 text-lg px-8">
+              <Button size="lg" className="h-auto min-h-[48px] whitespace-normal bg-emerald-700 px-8 py-3 text-lg text-white hover:bg-emerald-800">
                 Start Cooking Fresh Today
               </Button>
             </Link>
@@ -194,7 +134,7 @@ export default async function HomePage() {
           <div>
             <div className="flex items-center space-x-2 mb-4">
               <Image src="/logo-mark.png" alt="" width={24} height={24} className="h-6 w-6 rounded-full" />
-              <span className="text-lg font-bold text-white">Recipe Reborn</span>
+              <span className="font-serif text-xl font-bold italic text-white">Recipe Reborn</span>
             </div>
             <p className="text-emerald-50/90 text-sm">
               Transform processed food ingredients into fresh, healthy recipes with the power of AI.
@@ -208,6 +148,7 @@ export default async function HomePage() {
               <li><Link href="/homemade" className="hover:text-orange-300">Free Homemade Recipes</Link></li>
               {!session && (
                 <>
+                  <li><Link href="/pricing" className="hover:text-orange-300">Pricing</Link></li>
                   <li><Link href="/signup" className="hover:text-orange-300">Sign Up</Link></li>
                   <li><Link href="/login" className="hover:text-orange-300">Sign In</Link></li>
                 </>
@@ -215,6 +156,7 @@ export default async function HomePage() {
             </ul>
           </div>
           <div>
+            {!session && <div className="mb-6 w-fit"><ColorThemeSelector /></div>}
             <h4 className="font-semibold text-white mb-4">Legal</h4>
             <ul className="space-y-2 text-sm text-emerald-50/90">
               <li><Link href="/terms" className="hover:text-orange-300">Terms of Service</Link></li>

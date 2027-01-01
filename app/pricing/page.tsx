@@ -203,7 +203,7 @@ export default function PricingPage() {
               )}
               {tier.badge && (
                 <div className="absolute -top-4 left-1/2 transform -translate-x-1/2">
-                  <span className="bg-orange-500 text-white px-4 py-1 rounded-full text-sm font-semibold">
+                  <span className="bg-[#ffd23f] text-[#1c0d00] px-4 py-1 rounded-full text-sm font-semibold">
                     {tier.badge}
                   </span>
                 </div>
@@ -244,7 +244,7 @@ export default function PricingPage() {
                     tier.popular
                       ? 'bg-emerald-600 hover:bg-emerald-700'
                       : tier.badge
-                      ? 'bg-orange-500 hover:bg-orange-600'
+                      ? 'bg-emerald-700 hover:bg-emerald-800'
                       : 'bg-gray-900 hover:bg-gray-800'
                   }`}
                 >

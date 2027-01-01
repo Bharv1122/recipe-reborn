@@ -36,7 +36,7 @@ export function ShoppingListCard({ list, isSelected, onClick, onDelete }: Shoppi
   return (
     <Card
       className={`cursor-pointer transition-all hover:shadow-md ${
-        isSelected ? 'border-primary border-2 bg-primary/5' : ''
+        isSelected ? 'border-4 border-[#ffd23f]' : ''
       }`}
       onClick={onClick}
     >
@@ -56,7 +56,8 @@ export function ShoppingListCard({ list, isSelected, onClick, onDelete }: Shoppi
               <Button
                 variant="ghost"
                 size="icon"
-                className="h-7 w-7 text-muted-foreground hover:text-destructive"
+                aria-label={`Delete ${list.name}`}
+                className="h-11 w-11 text-muted-foreground hover:text-destructive"
               >
                 <Trash2 className="h-4 w-4" />
               </Button>

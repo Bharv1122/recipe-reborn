@@ -8,7 +8,6 @@ import { getRecipeWithCache } from '@/services/recipes';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useAuth } from '@/providers/auth-provider';
 import { forgetCachedRecipe } from '@/services/recipe-cache';
-import { stageShoppingDraft } from '@/services/shopping-handoff';
 import { importDraft, importSnapshot } from '@/services/recipe-import';
 import { ReportContentAction } from '@/components/report-content';
 import type { Recipe } from '@/types';
@@ -82,10 +81,9 @@ export default function RecipeDetailScreen() {
         {recipe.librarySource === 'imported' && !recipe.importSourceSnapshot ? <Text style={{ color: colors.muted }}>This older import has no preserved source; source revert is unavailable.</Text> : null}
         <View style={styles.actions}>
           <Pressable accessibilityRole="button" accessibilityLabel="Add to meal plan" disabled={changed} style={[styles.action, changed && styles.disabled]} onPress={() => router.push({ pathname: '/meal-plans', params: { recipeId: recipe.id } })}><Text style={styles.actionIcon}>▦</Text><Text style={styles.actionLabel}>Add to meal plan</Text></Pressable>
-          <Pressable accessibilityRole="button" accessibilityLabel="Shop for these ingredients" disabled={changed} style={[styles.action, changed && styles.disabled]} onPress={() => { stageShoppingDraft({ title: recipe.title, ingredients: initial.freshIngredients }); router.push('/(tabs)/shopping'); }}><Text style={styles.actionIcon}>🛒</Text><Text style={styles.actionLabel}>Shop</Text></Pressable>
           <Pressable accessibilityRole="button" accessibilityLabel="Ask AI Chef" style={styles.action} onPress={() => router.push('/chat')}><Text style={styles.actionIcon}>✦</Text><Text style={styles.actionLabel}>Ask Chef</Text></Pressable>
         </View>
-        {changed ? <Text style={{ color: colors.muted }}>Save your new copy before adding it to a meal plan or shopping for all ingredients.</Text> : null}
+        {changed ? <Text style={{ color: colors.muted }}>Save your new copy before adding it to a meal plan.</Text> : null}
       </Card>} />
     <Modal visible={showMore} transparent animationType="fade" onRequestClose={() => setShowMore(false)}>
       <View style={styles.backdrop}><View accessibilityViewIsModal style={styles.modal}><ScrollView contentContainerStyle={styles.menu}>

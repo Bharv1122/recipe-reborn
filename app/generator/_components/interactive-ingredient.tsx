@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -16,6 +16,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Info, RefreshCw, Trash2, ShoppingCart, Loader2 } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { addToShoppingList } from '@/lib/shopping-add';
 
 interface Substitute {
   name: string;
@@ -47,6 +48,9 @@ interface InteractiveIngredientProps {
   onSubstitute?: (index: number, originalIngredient: string, newIngredient: string) => void;
   showDelete?: boolean;
   isRegenerating?: boolean;
+  recipeTitle?: string;
+  /** Changes each time a spoken request asks for this ingredient's info. */
+  infoRequest?: number;
 }
 
 export function InteractiveIngredient({
@@ -56,6 +60,8 @@ export function InteractiveIngredient({
   onSubstitute,
   showDelete = false,
   isRegenerating = false,
+  recipeTitle,
+  infoRequest = 0,
 }: InteractiveIngredientProps) {
   const [isLoadingInfo, setIsLoadingInfo] = useState(false);
   const [isLoadingSubstitutes, setIsLoadingSubstitutes] = useState(false);
@@ -89,6 +95,12 @@ export function InteractiveIngredient({
     }
   };
 
+  useEffect(() => {
+    if (infoRequest) void fetchIngredientInfo();
+    // Only a new spoken request should open the dialog.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [infoRequest]);
+
   const fetchSubstitutes = async () => {
     setIsLoadingSubstitutes(true);
     setShowSubstituteDialog(true);
@@ -116,53 +128,11 @@ export function InteractiveIngredient({
 
   const handleAddToShoppingList = async () => {
     try {
-      // First check if there are any shopping lists
-      const listsResponse = await fetch('/api/shopping-lists');
-      if (!listsResponse.ok) {
-        throw new Error('Failed to fetch shopping lists');
-      }
-      const lists = await listsResponse.json();
-
-      let targetListId;
-      
-      if (lists.length === 0) {
-        // Create a new shopping list
-        const createResponse = await fetch('/api/shopping-lists', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ name: 'My Shopping List' }),
-        });
-        
-        if (!createResponse.ok) {
-          throw new Error('Failed to create shopping list');
-        }
-        
-        const newList = await createResponse.json();
-        targetListId = newList.id;
-      } else {
-        // Use the first shopping list
-        targetListId = lists[0].id;
-      }
-
-      // Add ingredient to the shopping list
-      const addResponse = await fetch(`/api/shopping-lists/${targetListId}/items`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          ingredient,
-          quantity: '1',
-          category: 'Other',
-        }),
-      });
-
-      if (!addResponse.ok) {
-        throw new Error('Failed to add to shopping list');
-      }
-
-      toast.success(`"${ingredient}" added to shopping list!`);
+      const list = await addToShoppingList([ingredient], recipeTitle);
+      toast.success(`Added ${ingredient} to ${list.name}.`);
     } catch (error) {
       console.error('Error adding to shopping list:', error);
-      toast.error('Failed to add to shopping list');
+      toast.error(error instanceof Error ? error.message : 'Your shopping list could not be updated.');
     }
   };
 
@@ -184,13 +154,12 @@ export function InteractiveIngredient({
       <DropdownMenu>
         <DropdownMenuTrigger asChild disabled={isRegenerating}>
           <button 
-            className={`flex items-start gap-2 text-left hover:bg-gray-50 rounded-md px-2 py-1 -mx-2 transition-colors group w-full ${isRegenerating ? 'opacity-50 cursor-not-allowed' : ''}`}
+            className={`flex min-h-[44px] w-full items-center gap-2 rounded-md text-left transition-colors hover:bg-gray-50 ${isRegenerating ? 'opacity-50 cursor-not-allowed' : ''}`}
             disabled={isRegenerating}
           >
-            <span className="text-emerald-600 mt-1 flex-shrink-0">•</span>
-            <span className="text-gray-700 group-hover:text-gray-900 flex-1">{ingredient}</span>
+            <span className="flex-1 break-words text-base text-gray-900">{ingredient}</span>
             {!isRegenerating && (
-              <span className="text-gray-400 group-hover:text-emerald-600 mt-0.5 transition-colors">
+              <span aria-hidden="true" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-xl font-bold text-emerald-700">
                 ⋮
               </span>
             )}
@@ -199,20 +168,20 @@ export function InteractiveIngredient({
         <DropdownMenuContent align="start" className="w-56">
           <DropdownMenuItem onClick={fetchIngredientInfo} disabled={isRegenerating}>
             <Info className="mr-2 h-4 w-4" />
-            <span>View Info</span>
+            <span>Ingredient info</span>
           </DropdownMenuItem>
           <DropdownMenuItem onClick={fetchSubstitutes} disabled={isRegenerating}>
             <RefreshCw className="mr-2 h-4 w-4" />
-            <span>Find Substitute</span>
+            <span>Substitute</span>
           </DropdownMenuItem>
           <DropdownMenuItem onClick={handleAddToShoppingList} disabled={isRegenerating}>
             <ShoppingCart className="mr-2 h-4 w-4" />
-            <span>Add to Shopping List</span>
+            <span>Add to shopping list</span>
           </DropdownMenuItem>
           {showDelete && (
             <DropdownMenuItem onClick={handleDelete} className="text-red-600 focus:text-red-600" disabled={isRegenerating}>
               <Trash2 className="mr-2 h-4 w-4" />
-              <span>Delete</span>
+              <span>Remove</span>
             </DropdownMenuItem>
           )}
         </DropdownMenuContent>

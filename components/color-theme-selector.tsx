@@ -70,7 +70,7 @@ export function ColorThemeSelector() {
   const active = THEMES.find((t) => t.value === theme) ?? THEMES[0];
 
   return (
-    <label className="flex min-h-10 items-center gap-1 rounded-full border border-white/40 bg-black/20 px-2 text-white shadow-sm backdrop-blur">
+    <label className="flex min-h-10 items-center gap-1 rounded-full border border-emerald-900/40 bg-white px-2 text-emerald-900">
       <Eye className="h-4 w-4 shrink-0" aria-hidden="true" />
       <span className="sr-only">Display mode</span>
       <select
@@ -78,7 +78,7 @@ export function ColorThemeSelector() {
         aria-describedby="display-mode-hint"
         value={theme}
         onChange={(event) => selectTheme(event.target.value as ColorTheme)}
-        className="max-w-28 cursor-pointer bg-transparent py-2 text-xs font-semibold text-white outline-none sm:max-w-none"
+        className="max-w-28 cursor-pointer bg-transparent py-2 text-xs font-semibold text-emerald-900 outline-none focus-visible:underline sm:max-w-none"
       >
         {THEMES.map((option) => (
           <option key={option.value} value={option.value} className="text-gray-950">

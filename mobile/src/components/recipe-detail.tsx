@@ -9,7 +9,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, Card, Field, InlineError } from './ui';
 import { apiRequest } from '@/services/api';
 import { adaptImportedDraft, importDraft, importSnapshot, type ImportAdaptationAction, type ImportDraft } from '@/services/recipe-import';
-import { stageShoppingDraft } from '@/services/shopping-handoff';
+import { addToShoppingList } from '@/services/shopping-add';
+import { VoiceCommand } from './voice-command';
+import type { VoiceCommand as Command } from '../../../shared/voice-commands';
 import { colors } from '@/theme';
 import { ingredientAdditives, ingredientAllergens, nutritionKey, recipeKey, scaleDetailRecipe, servingCount, type DetailRecipe } from '../../../shared/recipe-detail';
 import { NUTRIENT_FIELDS, type FreshNutritionEstimate, type OriginalNutrition } from '../../../shared/nutrition-facts';
@@ -55,6 +57,11 @@ export function RecipeDetail({ initial, originalIngredients = '', packageNutriti
   const [editDraft, setEditDraft] = useState<ImportDraft | null>(null);
   const [editError, setEditError] = useState<string | null>(null);
   const [input, setInput] = useState('');
+  const [picking, setPicking] = useState(false);
+  const [skipped, setSkipped] = useState<number[]>([]);
+  const [adding, setAdding] = useState(false);
+  const [listed, setListed] = useState(false);
+  const [voiceBusy, setVoiceBusy] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [showPackage, setShowPackage] = useState(false);
   const [showSource, setShowSource] = useState(false);
@@ -79,6 +86,7 @@ export function RecipeDetail({ initial, originalIngredients = '', packageNutriti
   const contains = matches.filter(match => !match.possible);
   const possible = matches.filter(match => match.possible);
   const additives = ingredientAdditives(recipe.freshIngredients);
+  const chased = isPackage ? detectAdditives(originalIngredients).map(item => item.name).filter((name, index, names) => names.indexOf(name) === index && !additives.some(item => item.name === name)) : [];
 
   usePreventRemove(changed || !saved || busy || saving, ({ data }) => {
     if (leaving.current) { navigation.dispatch(data.action); return; }
@@ -119,14 +127,14 @@ export function RecipeDetail({ initial, originalIngredients = '', packageNutriti
     if (!scaled) scaleBase.current = next;
     setHistory(current => [...current, { recipe, base, label }]);
     if (nutritionKey(next) !== key) setNutrition({ key: nutritionKey(next), value: null, status: 'pending' });
-    setRecipe(next); setMessage(label); setError(null);
+    setRecipe(next); setMessage(label); setError(null); setListed(false); if (!scaled) setSkipped([]);
   };
   const undo = () => {
     if (locked.current || !history.length) return;
     const previous = history[history.length - 1];
     scaleBase.current = previous.base;
     if (nutritionKey(previous.recipe) !== key) setNutrition({ key: nutritionKey(previous.recipe), value: null, status: 'pending' });
-    setRecipe(previous.recipe); setHistory(history.slice(0, -1)); setMessage('Change undone'); setError(null);
+    setRecipe(previous.recipe); setHistory(history.slice(0, -1)); setMessage('Change undone'); setError(null); setListed(false); setSkipped([]);
   };
   const adapt = async (action: ImportAdaptationAction, label: string, measurementsOnly = false) => {
     if (locked.current) return;
@@ -161,12 +169,44 @@ export function RecipeDetail({ initial, originalIngredients = '', packageNutriti
   const navigate = (path: '/(tabs)' | '/(tabs)/library' | '/(tabs)/plans' | '/(tabs)/shopping' | '/(tabs)/account') => {
     router.dismissTo(path);
   };
-  const shop = () => {
-    if (!menu) return;
-    stageShoppingDraft({ title: recipe.title, ingredients: [menu] });
-    setMenu(null);
-    // Push preserves the unsaved recipe while the user reviews the shopping item.
-    router.push('/(tabs)/shopping');
+  const picked = recipe.freshIngredients.filter((_, index) => !skipped.includes(index));
+  const addToList = async (ingredients: string[]) => {
+    if (adding || !ingredients.length) return;
+    setAdding(true); setMenu(null); setError(null); setMessage('Adding to your list…'); setListed(false);
+    try {
+      const list = await addToShoppingList(ingredients, recipe.title);
+      setMessage(`Added ${ingredients.length === 1 ? ingredients[0] : `${ingredients.length} items`} to ${list.name}.`);
+      setListed(true); setPicking(false);
+    } catch (value) { setMessage(''); setError(value instanceof Error ? value.message : 'Could not add to your shopping list.'); }
+    finally { setAdding(false); }
+  };
+  const startPicking = () => { setSkipped([]); setPicking(true); };
+  const onVoice = (command: Command): string | null => {
+    if (busy || saving || adding) return 'Still working on the last change. Try again in a moment.';
+    const named = 'index' in command ? recipe.freshIngredients[command.index] : '';
+    switch (command.type) {
+      case 'servings': case 'servings-step': {
+        if (lockServings) return 'Your meal plan sets the servings for this recipe.';
+        if (!count) return 'Set the servings in Edit recipe details first.';
+        const next = command.type === 'servings' ? command.count : count + command.by;
+        if (next < 1 || next > 100) return 'Servings can go from 1 to 100.';
+        if (next !== count) scale(next);
+        return `Servings: ${next}.`;
+      }
+      case 'pick': startPicking(); return 'Everything is checked. Uncheck what you already have, then say “Add them to my list”.';
+      case 'confirm': if (!picked.length) return 'Nothing is checked.'; void addToList(picked); return 'Adding to your list…';
+      case 'cancel': setPicking(false); return 'Canceled.';
+      case 'check': setSkipped(current => command.checked ? current.filter(index => index !== command.index) : [...new Set([...current, command.index])]); return `${command.checked ? 'Checked' : 'Unchecked'} ${named}.`;
+      case 'add': void addToList([named]); return `Adding ${named}…`;
+      case 'add-new': void addToList(command.items); return `Adding ${command.items.join(', ')}…`;
+      case 'remove': void adapt({ type: 'remove', original: named }, `Removed ${named}`); return `Removing ${named}…`;
+      case 'substitute': void adapt({ type: 'substitute', original: named, substitute: command.substitute }, `Replaced ${named}`); return `Replacing ${named} with ${command.substitute}…`;
+      case 'info': setMenu(named); setDialog('info'); return named;
+      case 'diet': void adapt({ type: 'preferences', oneRecipeDiet: command.diet }, `Made recipe ${command.diet.toLowerCase()}`); return `Making it ${command.diet.toLowerCase()}…`;
+      case 'undo': if (!history.length) return 'There is nothing to undo.'; undo(); return 'Change undone.';
+      case 'save': if (saved && !changed) return 'This recipe is already saved.'; if (currentNutrition.status === 'pending') return 'Nutrition is still loading. Try saving again in a moment.'; void save(); return 'Saving…';
+      default: return null;
+    }
   };
   const selectedMatches = menu ? ingredientAllergens([menu]) : [];
   const selectedAdditives = menu ? ingredientAdditives([menu]) : [];
@@ -175,30 +215,53 @@ export function RecipeDetail({ initial, originalIngredients = '', packageNutriti
     <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       {intro}
       <InlineError message={error} />
+      <View style={styles.top}>
+        <Text accessibilityRole="header" style={styles.title}>{recipe.title}</Text>
+        {recipe.prepTime || recipe.cookTime ? <Text style={styles.muted}>{[recipe.prepTime && `${recipe.prepTime} prep`, recipe.cookTime && `${recipe.cookTime} cook`].filter(Boolean).join(' · ')}</Text> : null}
+      </View>
+      {chased.length ? <Card>
+        <Text style={styles.heading}>We chased out the <Text style={{ color: colors.junk }}>junk</Text></Text>
+        <View style={styles.chased}>{chased.map(name => <Text key={name} style={styles.junkTag}>{name}</Text>)}</View>
+        <Text style={styles.note}>Additives listed on the package that are not named in this recipe. Matched by ingredient name, so check the labels on what you buy.</Text>
+      </Card> : null}
+      {!picking ? <Button label="Add to shopping list" accent loading={adding} disabled={busy || saving || voiceBusy} onPress={startPicking} /> : null}
       <Card>
-        <Text style={styles.title}>{recipe.title}</Text>
-        <View style={styles.metaRow}>
-          <Text style={styles.muted}>{[recipe.prepTime && `${recipe.prepTime} prep`, recipe.cookTime && `${recipe.cookTime} cook`].filter(Boolean).join(' · ')}</Text>
-          <View style={styles.servings}>
-            <Text style={styles.body}>Servings</Text>
-            {!lockServings ? <Pressable accessibilityRole="button" accessibilityLabel="Decrease servings" disabled={lockServings || busy || saving || !count || count <= 1} onPress={() => count && scale(count - 1)} style={styles.touch}><Text style={styles.symbol}>−</Text></Pressable> : null}
+        <View style={styles.servings}>
+            <Text style={[styles.label, styles.grow]}>Servings</Text>
+            {!lockServings ? <Pressable accessibilityRole="button" accessibilityLabel="Decrease servings" disabled={lockServings || busy || saving || !count || count <= 1} onPress={() => count && scale(count - 1)} style={styles.step1}><Text style={styles.stepSymbol}>−</Text></Pressable> : null}
             <Text accessibilityLabel={`${recipe.servings} servings`} style={styles.count}>{recipe.servings || '?'}</Text>
-            {!lockServings ? <Pressable accessibilityRole="button" accessibilityLabel="Increase servings" disabled={lockServings || busy || saving || !count || count >= 100} onPress={() => count && scale(count + 1)} style={styles.touch}><Text style={styles.symbol}>+</Text></Pressable> : <Text style={styles.note}>(set by your plan)</Text>}
+            {!lockServings ? <Pressable accessibilityRole="button" accessibilityLabel="Increase servings" disabled={lockServings || busy || saving || !count || count >= 100} onPress={() => count && scale(count + 1)} style={styles.step1}><Text style={styles.stepSymbol}>+</Text></Pressable> : <Text style={styles.note}>(set by your plan)</Text>}
           </View>
-        </View>
         {!count ? <Text style={styles.note}>The source does not specify a whole serving count. Edit the recipe to set it before calculating nutrition.</Text> : null}
         <Text style={styles.heading}>Ingredients</Text>
+        {picking ? <Text style={styles.muted}>Uncheck anything you already have.</Text> : null}
         {checkQuantities && count ? <Text style={styles.note}>Amounts are for {count} {count === 1 ? 'serving' : 'servings'} in total.</Text> : null}
         {quantitiesIncomplete ? <View style={styles.allergens}><Text style={styles.allergenHeading}>Quantity needed</Text><Text style={styles.allergenText}>{missingQuantities.join('\n')}</Text><Text style={styles.allergenText}>This recipe is missing an amount. Review it in Edit recipe details or choose Change meal. Nutrition is unavailable until amounts are supplied.</Text></View> : null}
         {hasMetricCookingMeasures([...recipe.freshIngredients, ...recipe.instructions]) ? <Button label="Use cups & spoons" secondary disabled={busy || saving} onPress={() => void adapt({ type: 'measurements', system: 'us' }, 'Converted to U.S. measures. Volume equivalents are approximate; review the ingredients.', true)} /> : null}
         {recipe.freshIngredients.map((ingredient, index) => <View key={`${index}-${ingredient}`} style={styles.ingredient}>
+          {picking ? <Pressable accessibilityRole="checkbox" accessibilityLabel={ingredient} accessibilityState={{ checked: !skipped.includes(index) }} onPress={() => setSkipped(current => current.includes(index) ? current.filter(value => value !== index) : [...current, index])} style={styles.box}><View style={[styles.checkbox, !skipped.includes(index) && styles.checked]}><Text style={styles.check}>{skipped.includes(index) ? '' : '✓'}</Text></View></Pressable> : null}
           <View style={styles.grow}><Text style={styles.body}>{ingredient}</Text>{ingredientAdditives([ingredient]).length ? <Text style={styles.note}>Listed additive: {ingredientAdditives([ingredient]).map(item => item.name).join(', ')}</Text> : null}</View>
           <Pressable accessibilityRole="button" accessibilityLabel={`Options for ${ingredient}`} disabled={busy || saving} onPress={() => { setMenu(ingredient); setDialog(null); setInput(''); }} style={styles.touch}><Text style={styles.symbol}>⋮</Text></Pressable>
         </View>)}
-        {message || history.length ? <View style={styles.undo}><Text accessibilityLiveRegion="polite" style={[styles.body, styles.grow]}>{message}</Text>{history.length ? <Pressable accessibilityRole="button" accessibilityLabel="Undo last recipe change" disabled={busy || saving} onPress={undo} style={styles.touch}><Text style={styles.link}>Undo</Text></Pressable> : null}</View> : null}
+        {picking ? <><Button label={picked.length ? `Add ${picked.length} ${picked.length === 1 ? 'item' : 'items'} to my list` : 'Nothing checked'} loading={adding} disabled={!picked.length || busy || saving} onPress={() => void addToList(picked)} /><Button label="Cancel" secondary disabled={adding} onPress={() => setPicking(false)} /></> : null}
+        {message || history.length ? <View style={styles.undo}><Text accessibilityLiveRegion="polite" style={[styles.body, styles.grow]}>{message}</Text>{listed ? <Pressable accessibilityRole="button" accessibilityLabel="See my shopping list" disabled={busy || saving} onPress={() => router.push('/(tabs)/shopping')} style={styles.touch}><Text style={styles.link}>See list</Text></Pressable> : null}{history.length ? <Pressable accessibilityRole="button" accessibilityLabel="Undo last recipe change" disabled={busy || saving} onPress={undo} style={styles.touch}><Text style={styles.link}>Undo</Text></Pressable> : null}</View> : null}
+      </Card>
+      <Card><VoiceCommand context={{ screen: 'recipe', items: recipe.freshIngredients, picking }} example={picking ? 'I already have butter' : 'Make it for six'} disabled={busy || saving || adding} onBusyChange={setVoiceBusy} onCommand={onVoice} /></Card>
+      <View accessibilityRole="summary" style={styles.allergens}>
+        <Text style={styles.allergenHeading}>⚠ Recipe allergens</Text>
+        {contains.length ? <><Text style={styles.allergenHeading}>This recipe contains:</Text>{contains.map((match, index) => <Text key={index} style={styles.allergenText}>{match.name} — {match.ingredient}</Text>)}</> : <Text style={styles.allergenText}>No explicit major-allergen names matched.</Text>}
+        {possible.length ? <><Text style={styles.allergenHeading}>Check the label for:</Text>{possible.map((match, index) => <Text key={index} style={styles.allergenText}>{match.name} — {match.ingredient}</Text>)}</> : null}
+        <Text style={styles.allergenText}>Based on ingredient names. Unlisted ingredients and cross-contact are unknown; check product labels.</Text>
+      </View>
+      <Card>
+        <Text style={styles.heading}>Make it your way</Text><Text style={styles.note}>Updates ingredients, steps & nutrition.</Text>
+        <View style={styles.row}><ScrollView horizontal ref={chipScroll} showsHorizontalScrollIndicator={false} onScroll={event => { chipOffset.current = event.nativeEvent.contentOffset.x; setChipEnd(event.nativeEvent.contentOffset.x + event.nativeEvent.layoutMeasurement.width >= event.nativeEvent.contentSize.width - 5); }} scrollEventThrottle={32} contentContainerStyle={styles.chips}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Apply my saved preferences to this recipe" disabled={busy || saving} onPress={() => void adapt({ type: 'preferences', oneRecipeDiet: '' }, 'Applied saved preferences')} style={styles.chip}><Text style={styles.link}>Saved preferences</Text></Pressable>
+          {['Vegan', 'Vegetarian', 'Low-carb', 'Keto', 'Gluten-free', 'Dairy-free'].map(diet => <Pressable key={diet} accessibilityRole="button" accessibilityLabel={`Make recipe ${diet.toLowerCase()}`} disabled={busy || saving} onPress={() => void adapt({ type: 'preferences', oneRecipeDiet: diet }, `Made recipe ${diet.toLowerCase()}`)} style={styles.chip}><Text style={styles.link}>{diet}</Text></Pressable>)}
+        </ScrollView><Pressable accessibilityRole="button" accessibilityLabel={chipEnd ? 'Show dietary options from the beginning' : 'Show more dietary options'} onPress={() => chipScroll.current?.scrollTo({ x: chipEnd ? 0 : chipOffset.current + 180, animated: true })} style={styles.touch}><Text style={styles.symbol}>›</Text></Pressable></View>
+        {busy ? <><Text accessibilityLiveRegion="polite" style={styles.body}>Updating the complete recipe…</Text><Button label="Cancel change" secondary onPress={() => request.current?.abort()} /></> : null}
       </Card>
       <Card><Text style={styles.heading}>Cooking instructions</Text>{displayInstructionSteps(recipe.instructions).map((step, index) => <View key={`${index}-${step}`} style={styles.step}><Text style={styles.stepNumber}>{index + 1}</Text><Text style={[styles.body, styles.grow]}>{step}</Text></View>)}</Card>
-      <Button label="Edit recipe details" secondary disabled={busy || saving} onPress={() => { setEditDraft(importDraft(recipe)); setEditError(null); setDialog('edit'); }} />
       <Card>
         <View style={styles.row}><Text style={styles.heading}>Nutrition</Text>{key !== originalKey && currentNutrition.status === 'ready' ? <Text accessibilityLiveRegion="polite" style={styles.badge}>✓ Updated</Text> : null}</View>
         <Text style={styles.note}>Estimated per serving · based on these ingredients</Text>
@@ -216,33 +279,20 @@ export function RecipeDetail({ initial, originalIngredients = '', packageNutriti
         {isPackage && originalIngredients ? <><Button label={showPackage ? 'Hide original package label' : 'View original package label'} secondary onPress={() => setShowPackage(value => !value)} />{showPackage ? <View style={styles.detail}><Text style={styles.label}>Original package — source for the homemade recipe</Text><Text style={styles.body}>{originalIngredients}</Text>{detectAdditives(originalIngredients).map(item => <Text key={item.name} style={styles.note}>{item.name} · {item.category} · From original package label</Text>)}<Text style={styles.note}>These label ingredients are not automatically ingredients in your homemade recipe.</Text>{packageNutrition && !packageNutrition.reviewRequired ? <><Text style={styles.label}>{packageNutrition.basisLabel} · {packageNutrition.sourceLabel}</Text>{NUTRIENT_FIELDS.map(({ key: field, label, unit }) => <Text key={field} style={styles.note}>{label}: {packageNutrition.values[field] ?? '—'} {unit}</Text>)}</> : null}</View> : null}</> : null}
       </Card>
       {isPackage && packageNutrition && onPackageNutritionChange ? <PackageNutritionReview value={packageNutrition} onChange={onPackageNutritionChange} /> : null}
-      <View accessibilityRole="summary" style={styles.allergens}>
-        <Text style={styles.allergenHeading}>⚠ Recipe allergens</Text>
-        {contains.length ? <><Text style={styles.allergenHeading}>This recipe contains:</Text>{contains.map((match, index) => <Text key={index} style={styles.allergenText}>{match.name} — {match.ingredient}</Text>)}</> : <Text style={styles.allergenText}>No explicit major-allergen names matched.</Text>}
-        {possible.length ? <><Text style={styles.allergenHeading}>Check the label for:</Text>{possible.map((match, index) => <Text key={index} style={styles.allergenText}>{match.name} — {match.ingredient}</Text>)}</> : null}
-        <Text style={styles.allergenText}>Based on ingredient names. Unlisted ingredients and cross-contact are unknown; check product labels.</Text>
-      </View>
-      <Card>
-        <Text style={styles.heading}>Make it your way</Text><Text style={styles.note}>Updates ingredients, steps & nutrition.</Text>
-        <View style={styles.row}><ScrollView horizontal ref={chipScroll} showsHorizontalScrollIndicator={false} onScroll={event => { chipOffset.current = event.nativeEvent.contentOffset.x; setChipEnd(event.nativeEvent.contentOffset.x + event.nativeEvent.layoutMeasurement.width >= event.nativeEvent.contentSize.width - 5); }} scrollEventThrottle={32} contentContainerStyle={styles.chips}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Apply my saved preferences to this recipe" disabled={busy || saving} onPress={() => void adapt({ type: 'preferences', oneRecipeDiet: '' }, 'Applied saved preferences')} style={styles.chip}><Text style={styles.link}>Saved preferences</Text></Pressable>
-          {['Vegan', 'Vegetarian', 'Low-carb', 'Keto', 'Gluten-free', 'Dairy-free'].map(diet => <Pressable key={diet} accessibilityRole="button" accessibilityLabel={`Make recipe ${diet.toLowerCase()}`} disabled={busy || saving} onPress={() => void adapt({ type: 'preferences', oneRecipeDiet: diet }, `Made recipe ${diet.toLowerCase()}`)} style={styles.chip}><Text style={styles.link}>{diet}</Text></Pressable>)}
-        </ScrollView><Pressable accessibilityRole="button" accessibilityLabel={chipEnd ? 'Show dietary options from the beginning' : 'Show more dietary options'} onPress={() => chipScroll.current?.scrollTo({ x: chipEnd ? 0 : chipOffset.current + 180, animated: true })} style={styles.touch}><Text style={styles.symbol}>›</Text></Pressable></View>
-        {busy ? <><Text accessibilityLiveRegion="polite" style={styles.body}>Updating the complete recipe…</Text><Button label="Cancel change" secondary onPress={() => request.current?.abort()} /></> : null}
-      </Card>
+      <Button label="Edit recipe details" secondary disabled={busy || saving} onPress={() => { setEditDraft(importDraft(recipe)); setEditError(null); setDialog('edit'); }} />
       {sourceRecipe ? <Card><Button label={showSource ? 'Hide imported source' : 'Review imported source'} secondary onPress={() => setShowSource(value => !value)} />{showSource ? <><Text style={styles.heading}>{sourceRecipe.title}</Text>{sourceRecipe.freshIngredients.map((line, index) => <Text key={`i-${index}`} style={styles.body}>{line}</Text>)}{sourceHasDirections(sourceRecipe.instructions) ? sourceRecipe.instructions.map((line, index) => <Text key={`s-${index}`} style={styles.body}>{index + 1}. {line}</Text>) : <Text style={styles.note}>No directions in source. Your added directions are kept in the recipe above.</Text>}</> : null}{sourceHasDirections(sourceRecipe.instructions) ? <Button label="Restore imported source" secondary disabled={busy || saving} onPress={() => replace(sourceRecipe, 'Restored imported source')} /> : null}</Card> : null}
       {extra}
     </ScrollView>
     <View style={[styles.footer, { paddingBottom: Math.max(8, insets.bottom) }]}>
       <Button label={saveLabel ?? (saved && !changed ? 'Saved in My recipes' : saved ? 'Save new copy' : 'Save recipe')} loading={saving} disabled={busy || (saved && !changed) || currentNutrition.status === 'pending'} onPress={() => void save()} />
       <Text style={styles.footerNote}>{currentNutrition.status === 'pending' ? 'Finishing nutrition…' : saveNote ?? (saved && !changed ? 'Change the recipe to save a new copy.' : saved ? 'Saves a new copy. Your original stays unchanged.' : 'Saves the recipe shown.')}</Text>
-      <View style={styles.nav}>{([{ label: 'Menu', icon: '⌂', path: '/(tabs)' }, { label: 'Recipes', icon: '▤', path: '/(tabs)/library' }, { label: 'Meal Plans', icon: '▦', path: '/(tabs)/plans' }, { label: 'Shopping', icon: '🛒', path: '/(tabs)/shopping' }, { label: 'Account', icon: '○', path: '/(tabs)/account' }] as const).map(item => <Pressable key={item.label} accessibilityRole="tab" accessibilityLabel={item.label} accessibilityState={{ selected: item.label === selectedTab }} disabled={busy || saving} onPress={() => navigate(item.path)} style={[styles.navItem, item.label === selectedTab && styles.navSelected]}><Text style={item.label === selectedTab ? styles.link : styles.muted}>{item.icon}</Text><Text numberOfLines={1} style={[item.label === selectedTab ? styles.link : styles.note, { fontSize: 11 }]}>{item.label}</Text></Pressable>)}</View>
+      <View style={styles.nav}>{([{ label: 'Menu', icon: '🏠', path: '/(tabs)' }, { label: 'Recipes', icon: '📖', path: '/(tabs)/library' }, { label: 'Meal Plans', icon: '📅', path: '/(tabs)/plans' }, { label: 'Shopping', icon: '🛒', path: '/(tabs)/shopping' }, { label: 'Account', icon: '👤', path: '/(tabs)/account' }] as const).map(item => <Pressable key={item.label} accessibilityRole="tab" accessibilityLabel={item.label} accessibilityState={{ selected: item.label === selectedTab }} disabled={busy || saving} onPress={() => navigate(item.path)} style={[styles.navItem, item.label === selectedTab && styles.navSelected]}><Text style={item.label === selectedTab ? styles.navTextOn : styles.navText}>{item.icon}</Text><Text numberOfLines={1} style={[item.label === selectedTab ? styles.navTextOn : styles.navText, { fontSize: 11 }]}>{item.label}</Text></Pressable>)}</View>
     </View>
     <Modal visible={Boolean(menu) || dialog === 'edit'} transparent animationType="fade" onRequestClose={() => { setMenu(null); setDialog(null); }}>
       <View style={styles.backdrop}><View accessibilityViewIsModal style={styles.modal}><ScrollView contentContainerStyle={styles.modalContent} keyboardShouldPersistTaps="handled">
         <Text style={styles.heading}>{dialog === 'edit' ? 'Edit recipe details' : menu}</Text>
         {dialog === 'edit' && editDraft ? <><Text style={styles.note}>Review ingredients and instructions together. Nutrition and allergens refresh after you apply your edits.</Text>{(['title', 'ingredients', 'instructions', 'prepTime', 'cookTime', 'servings', 'dietaryTags'] as const).filter(field => !lockServings || field !== 'servings').map(field => <View key={field} style={{ gap: 6 }}><Text style={styles.label}>{{ title: 'Title', ingredients: 'Ingredients (one per line)', instructions: 'Instructions (one step per line)', prepTime: 'Prep time', cookTime: 'Cook time', servings: 'Servings', dietaryTags: 'Dietary tags (comma separated)' }[field]}</Text><Field accessibilityLabel={`Edit ${field}`} value={editDraft[field]} multiline={field === 'ingredients' || field === 'instructions'} style={field === 'ingredients' || field === 'instructions' ? { minHeight: 130, textAlignVertical: 'top' } : undefined} onChangeText={value => setEditDraft({ ...editDraft, [field]: value })} /></View>)}<InlineError message={editError} /><Button label="Apply edits" onPress={() => { try { const next = importSnapshot(editDraft); replace(next, 'Updated recipe details'); setDialog(null); } catch (value) { setEditError(value instanceof Error ? value.message : 'Check your recipe.'); } }} /></> : null}
-        {!dialog ? <><Button label="Ingredient info" secondary onPress={() => setDialog('info')} /><Button label="Substitute" secondary onPress={() => setDialog('substitute')} /><Button label="Remove" secondary onPress={() => menu && void adapt({ type: 'remove', original: menu }, `Removed ${menu}`)} /><Button label="Add to shopping list" secondary onPress={shop} /></> : null}
+        {!dialog ? <><Button label="Ingredient info" secondary onPress={() => setDialog('info')} /><Button label="Substitute" secondary onPress={() => setDialog('substitute')} /><Button label="Remove" secondary onPress={() => menu && void adapt({ type: 'remove', original: menu }, `Removed ${menu}`)} /><Button label="Add to shopping list" secondary onPress={() => menu && void addToList([menu])} /></> : null}
         {menu && (dialog === 'info' || dialog === 'substitute') ? <IngredientDetails key={menu + dialog} ingredient={menu} mode={dialog} onSelect={name => void adapt({ type: 'substitute', original: menu, substitute: name }, `Replaced ${menu}`)} /> : null}
         {dialog === 'info' ? <><Text style={styles.body}>Allergen matches: {selectedMatches.map(item => `${item.name}${item.possible ? ' (check label)' : ''}`).join(', ') || 'none identified from this ingredient name'}</Text>{selectedAdditives.map(item => <Text key={item.name} style={styles.body}>{item.name}: {item.category}. Source: {item.ingredient}</Text>)}<Text style={styles.note}>The recipe nutrition panel estimates the quantities used. Brand-specific nutrition and unlisted additives need the actual package label.</Text></> : null}
         {dialog === 'substitute' ? <><Field maxLength={500} accessibilityLabel="Replacement ingredient" placeholder="For example, unsweetened oat cream" value={input} onChangeText={setInput} multiline /><Text style={styles.note}>{input.length}/500</Text><Button label="Update recipe" disabled={!input.trim()} onPress={() => menu && void adapt({ type: 'substitute', original: menu, substitute: input.trim() }, `Replaced ${menu}`)} /></> : null}
@@ -254,18 +304,19 @@ export function RecipeDetail({ initial, originalIngredients = '', packageNutriti
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.cream }, content: { padding: 16, gap: 14, paddingBottom: 24 },
-  title: { color: colors.ink, fontSize: 27, fontWeight: '800' }, heading: { color: colors.greenDark, fontSize: 21, fontWeight: '800' },
+  top: { gap: 4 }, title: { color: colors.greenDark, fontSize: 29, fontWeight: '900' }, heading: { color: colors.greenDark, fontSize: 21, fontWeight: '800' },
   body: { color: colors.ink, fontSize: 16, lineHeight: 24 }, label: { color: colors.ink, fontSize: 16, fontWeight: '700' }, muted: { color: colors.muted, fontSize: 14 }, note: { color: colors.muted, fontSize: 12, lineHeight: 18 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 8 }, metaRow: { gap: 12 }, servings: { flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' }, count: { fontSize: 18, fontWeight: '700', color: colors.ink, minWidth: 24, textAlign: 'center' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 8 }, servings: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.yellow, borderRadius: 14, padding: 6, paddingLeft: 14 }, step1: { width: 48, height: 48, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.greenDark }, stepSymbol: { fontSize: 26, color: colors.white, fontWeight: '700' }, box: { minWidth: 44, minHeight: 48, justifyContent: 'center' }, checkbox: { width: 28, height: 28, borderRadius: 7, borderWidth: 2, borderColor: colors.green, alignItems: 'center', justifyContent: 'center' }, checked: { backgroundColor: colors.green }, check: { color: colors.white, fontWeight: '900' }, count: { fontSize: 22, fontWeight: '700', color: colors.ink, minWidth: 24, textAlign: 'center' },
   touch: { minHeight: 48, minWidth: 48, padding: 8, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: '#E8F5EC' }, symbol: { fontSize: 26, color: colors.green, fontWeight: '700' }, grow: { flex: 1 },
   ingredient: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 6, borderBottomWidth: 1, borderColor: colors.line },
   undo: { flexDirection: 'row', gap: 8, alignItems: 'center', padding: 10, backgroundColor: '#E8F5EC', borderRadius: 10 }, link: { color: colors.green, fontWeight: '700' },
   step: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, marginBottom: 6 }, stepNumber: { color: colors.green, fontSize: 17, fontWeight: '800', width: 28, textAlign: 'center', paddingTop: 2 },
   metrics: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 }, metric: { flexGrow: 1, minWidth: '40%', padding: 12, borderRadius: 10, backgroundColor: '#E8F5EC' }, metricNumber: { color: colors.greenDark, fontSize: 23, fontWeight: '800' }, badge: { color: colors.greenDark, backgroundColor: '#E8F5EC', padding: 6, borderRadius: 10, fontWeight: '700' },
+  chased: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 }, junkTag: { backgroundColor: '#24140C', color: '#FFB199', borderRadius: 9, overflow: 'hidden', paddingVertical: 8, paddingHorizontal: 12, fontSize: 16, fontWeight: '800', textDecorationLine: 'line-through' },
   detail: { gap: 6, borderLeftWidth: 2, borderColor: colors.line, paddingLeft: 12 },
   allergens: { backgroundColor: '#FFF4D6', borderWidth: 1, borderColor: '#D89C36', borderRadius: 14, padding: 16, gap: 8 }, allergenHeading: { color: '#75450B', fontSize: 17, fontWeight: '800' }, allergenText: { color: '#75450B', lineHeight: 21 },
   chips: { gap: 8, alignItems: 'center' }, chip: { minHeight: 48, borderWidth: 1, borderColor: colors.green, borderRadius: 24, paddingHorizontal: 16, justifyContent: 'center' },
   footer: { backgroundColor: colors.white, borderTopWidth: 1, borderColor: colors.line, paddingHorizontal: 16, paddingTop: 10, gap: 6 }, footerNote: { color: colors.muted, fontSize: 12, textAlign: 'center' },
-  nav: { flexDirection: 'row', gap: 6 }, navItem: { flex: 1, minHeight: 54, alignItems: 'center', justifyContent: 'center', gap: 3, borderRadius: 12 }, navSelected: { backgroundColor: '#E8F5EC' },
+  nav: { flexDirection: 'row', gap: 6, backgroundColor: colors.greenDark, borderRadius: 14, padding: 4 }, navItem: { flex: 1, minHeight: 54, alignItems: 'center', justifyContent: 'center', gap: 3, borderRadius: 12 }, navSelected: { backgroundColor: colors.yellow }, navText: { color: colors.white, fontWeight: '700' }, navTextOn: { color: colors.brown, fontWeight: '700' },
   backdrop: { flex: 1, backgroundColor: '#0006', padding: 24, justifyContent: 'center' }, modal: { maxHeight: '85%', backgroundColor: colors.white, borderRadius: 20 }, modalContent: { padding: 20, gap: 14 },
 });

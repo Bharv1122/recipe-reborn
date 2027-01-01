@@ -1,6 +1,12 @@
 'use client';
 
-import { AlertTriangle, ArrowRight, Leaf, PiggyBank, Clock, Users, Loader2 } from 'lucide-react';
+import { useState } from 'react';
+import Link from 'next/link';
+import { AlertTriangle, ArrowRight, Leaf, PiggyBank, Clock, Loader2 } from 'lucide-react';
+import { VoiceCommand } from '@/components/voice-command';
+import { addToShoppingList } from '@/lib/shopping-add';
+import { scaleDetailRecipe, servingCount } from '@/shared/recipe-detail';
+import type { VoiceCommand as Command } from '@/shared/voice-commands';
 import { InteractiveIngredient } from '@/app/generator/_components/interactive-ingredient';
 import { NutritionComparison } from '@/app/generator/_components/nutrition-comparison';
 import type { RecipeComparisonSnapshot } from '@/shared/recipe-comparison';
@@ -25,20 +31,94 @@ interface Props {
   onSubstituteIngredient?: (index: number, original: string, substitute: string) => void;
   isRegeneratingWithSubstitute?: boolean;
   substituteName?: string;
+  /** Lets a spoken “save it” use the page's own Save button action. */
+  onSave?: () => void;
 }
 
 // The generated result and saved recipe deliberately share this entire body.
-export function RecipePresentation({ recipe, dietaryTags, comparison,
+export function RecipePresentation({ recipe: original, dietaryTags, comparison,
   isLoadingNutrition = false, onDeleteIngredient, onSubstituteIngredient,
-  isRegeneratingWithSubstitute = false, substituteName }: Props) {
+  isRegeneratingWithSubstitute = false, substituteName, onSave }: Props) {
+  // Serving changes are a view of the recipe: the stored amounts are untouched,
+  // so per-serving nutrition and cost stay right and nothing is re-estimated.
+  const base = servingCount(original.servings ?? '');
+  const [view, setView] = useState<{ of: string; count: number; before: number } | null>(null);
+  const viewKey = JSON.stringify([original.title, original.servings]);
+  const count = view?.of === viewKey ? view.count : base;
+  let recipe = original;
+  let scaleError = '';
+  if (base && count && count !== base) {
+    try {
+      const scaled = scaleDetailRecipe({ ...original, prepTime: original.prepTime ?? '', cookTime: original.cookTime ?? '', servings: original.servings ?? '' }, count);
+      recipe = { ...original, freshIngredients: scaled.freshIngredients, instructions: scaled.instructions, servings: scaled.servings };
+    } catch (error) {
+      scaleError = `The amounts below are still for ${base} servings. ${error instanceof Error ? error.message.split('. ')[0] : 'This recipe could not be resized'}.`;
+    }
+  }
+  const shownCount = scaleError ? base : count;
+  const changeCount = (next: number) => { if (count && next >= 1 && next <= 100) setView({ of: viewKey, count: next, before: count }); };
+
+  const [unchecked, setUnchecked] = useState<Set<string> | null>(null);
+  const picking = unchecked !== null;
+  const [adding, setAdding] = useState(false);
+  const [listMessage, setListMessage] = useState<{ text: string; error?: boolean } | null>(null);
+  const [infoFor, setInfoFor] = useState<{ index: number; request: number }>({ index: -1, request: 0 });
+  // Track picks by position and stored text, so resizing keeps them.
+  const pickKey = (index: number) => `${index}:${original.freshIngredients[index]}`;
+  const picked = picking ? recipe.freshIngredients.filter((_, index) => !unchecked.has(pickKey(index))) : [];
+  const setPicked = (index: number, on: boolean) => setUnchecked((current) => {
+    const next = new Set(current);
+    if (on) next.delete(pickKey(index)); else next.add(pickKey(index));
+    return next;
+  });
+  const startPicking = () => { setListMessage(null); setUnchecked(new Set()); };
+  const add = async (items: string[], title?: string) => {
+    if (!items.length || adding) return;
+    setAdding(true);
+    setListMessage(null);
+    try {
+      const list = await addToShoppingList(items, title);
+      setUnchecked(null);
+      setListMessage({ text: `Added ${items.length === 1 ? items[0] : `${items.length} items`} to ${list.name}.` });
+    } catch (error) {
+      setListMessage({ text: error instanceof Error ? error.message : 'Your shopping list could not be updated.', error: true });
+    } finally {
+      setAdding(false);
+    }
+  };
+
+  const onCommand = (command: Command): string | null => {
+    const item = 'index' in command ? recipe.freshIngredients[command.index] : '';
+    switch (command.type) {
+      case 'servings': case 'servings-step': {
+        if (!count) return 'This recipe does not say how many it serves, so I cannot resize it.';
+        const next = command.type === 'servings' ? command.count : count + command.by;
+        if (next < 1 || next > 100) return 'Pick from 1 to 100 servings.';
+        changeCount(next);
+        return `Set to ${next} servings.`;
+      }
+      case 'undo': if (view?.of !== viewKey || view.count === view.before) return null; setView({ ...view, count: view.before, before: view.before }); return `Back to ${view.before} servings.`;
+      case 'pick': startPicking(); return 'Everything is checked. Uncheck what you already have, then say “Add them to my list”.';
+      case 'check': setPicked(command.index, command.checked); return `${command.checked ? 'Checked' : 'Unchecked'} ${item}.`;
+      case 'confirm': if (!picked.length) return 'Nothing is checked yet.'; void add(picked, recipe.title); return 'Adding them…';
+      case 'cancel': setUnchecked(null); return 'Okay, nothing was added.';
+      case 'add': void add([item], recipe.title); return `Adding ${item}…`;
+      case 'add-new': void add(command.items); return `Adding ${command.items.join(', ')}…`;
+      case 'info': setInfoFor((current) => ({ index: command.index, request: current.request + 1 })); return `Opening info for ${item}.`;
+      case 'remove': if (!onDeleteIngredient || isRegeneratingWithSubstitute) return null; onDeleteIngredient(command.index); return `Removing ${item}.`;
+      case 'substitute': if (!onSubstituteIngredient || isRegeneratingWithSubstitute) return null; onSubstituteIngredient(command.index, original.freshIngredients[command.index], command.substitute); return `Swapping ${item} for ${command.substitute}.`;
+      case 'save': if (!onSave) return null; onSave(); return 'Saving…';
+      default: return null;
+    }
+  };
   const detectedAdditives = comparison?.detectedAdditives ?? [];
   return <div className="space-y-6" data-recipe-presentation>
     {/* Truthful transformation reveal: detected source items vs generated output. */}
     {comparison?.source === 'label' && (
       <div className="rounded-xl border border-emerald-200 overflow-hidden">
         <div className="bg-gradient-to-r from-amber-50 via-white to-emerald-50 px-4 py-3 border-b border-emerald-100">
-          <p className="text-center text-sm font-semibold text-gray-700">
-            Processed label → generated fresh recipe
+          <p className="text-center text-lg font-bold text-emerald-800">
+            We chased out the junk
           </p>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto_1fr] items-stretch">
@@ -141,10 +221,6 @@ export function RecipePresentation({ recipe, dietaryTags, comparison,
         <Clock className="h-4 w-4" />
         <span>Cook: {recipe?.cookTime || '—'}</span>
       </div>
-      <div className="flex items-center gap-2">
-        <Users className="h-4 w-4" />
-        <span>Servings: {recipe?.servings || '—'}</span>
-      </div>
     </div>
 
     {/* Dietary Tags */}
@@ -161,6 +237,28 @@ export function RecipePresentation({ recipe, dietaryTags, comparison,
       </div>
     )}
 
+    {/* Shopping list */}
+    <div className="space-y-2">
+      {!picking && <button type="button" onClick={startPicking} disabled={adding || isRegeneratingWithSubstitute} className="min-h-[56px] w-full rounded-xl bg-[#ffd23f] px-4 text-lg font-bold text-[#1c0d00] hover:bg-[#ffdc6b] disabled:opacity-60">Add to shopping list</button>}
+      {listMessage && <p role={listMessage.error ? 'alert' : 'status'} className={listMessage.error ? 'text-sm font-semibold text-red-700' : 'text-sm font-semibold text-emerald-700'}>{listMessage.text}{!listMessage.error && <> <Link href="/shopping-lists" className="underline">See my shopping list</Link></>}</p>}
+    </div>
+
+    {/* Servings */}
+    <div className="space-y-1.5">
+      <div className="flex min-h-[64px] items-center justify-between gap-3 rounded-xl bg-[#ffd23f] px-4 py-2 font-bold text-[#1c0d00]">
+        <span className="text-lg">Servings</span>
+        {count ? <span className="flex items-center gap-4">
+          <button type="button" aria-label="Fewer servings" disabled={count <= 1} onClick={() => changeCount(count - 1)} className="h-12 w-12 rounded-xl bg-emerald-800 text-2xl text-white hover:bg-emerald-700 disabled:opacity-50">−</button>
+          <span aria-live="polite" className="min-w-[32px] text-center text-2xl">{count}</span>
+          <button type="button" aria-label="More servings" disabled={count >= 100} onClick={() => changeCount(count + 1)} className="h-12 w-12 rounded-xl bg-emerald-800 text-2xl text-white hover:bg-emerald-700 disabled:opacity-50">+</button>
+        </span> : <span>{original.servings || '—'}</span>}
+      </div>
+      {scaleError ? <p role="alert" className="text-sm font-semibold text-red-700">{scaleError}</p>
+        : base && shownCount !== base ? <p className="text-sm text-gray-700">Showing amounts for {shownCount}. The saved recipe stays at {base}. Cooking times may change.</p> : null}
+    </div>
+
+    <VoiceCommand context={{ screen: 'recipe', items: recipe.freshIngredients, picking }} example={picking ? 'I already have butter' : 'Make it for six'} disabled={adding} onCommand={onCommand} />
+
     {/* Ingredients */}
     <div>
       <div className="flex items-center gap-3 mb-1">
@@ -172,23 +270,32 @@ export function RecipePresentation({ recipe, dietaryTags, comparison,
           </div>
         )}
       </div>
-      <p className="text-xs text-gray-500 mb-3">
-        Tap any ingredient for info, substitutes, shopping list, or to remove it
+      <p className="mb-3 text-sm text-gray-600">
+        {picking ? 'Uncheck anything you already have.' : 'Tap ⋮ for info, a substitute, your shopping list, or to remove it.'}
       </p>
-      <ul className="space-y-1">
-        {recipe?.freshIngredients?.map?.((ingredient, index) => (
-          <li key={index}>
-            <InteractiveIngredient
-              ingredient={ingredient}
-              index={index}
-              onDelete={onDeleteIngredient}
-              onSubstitute={onSubstituteIngredient}
-              showDelete={Boolean(onDeleteIngredient)}
-              isRegenerating={isRegeneratingWithSubstitute}
-            />
+      <ul className="divide-y divide-gray-200">
+        {recipe.freshIngredients.map((ingredient, index) => (
+          <li key={index} className="flex items-center gap-3 py-1.5">
+            {picking && <input type="checkbox" aria-label={ingredient} checked={!unchecked.has(pickKey(index))} onChange={(event) => setPicked(index, event.target.checked)} className="h-7 w-7 shrink-0 accent-emerald-700" />}
+            <div className="min-w-0 flex-1">
+              <InteractiveIngredient
+                ingredient={ingredient}
+                index={index}
+                onDelete={onDeleteIngredient}
+                onSubstitute={onSubstituteIngredient && ((at, _shown, substitute) => onSubstituteIngredient(at, original.freshIngredients[at], substitute))}
+                showDelete={Boolean(onDeleteIngredient)}
+                isRegenerating={isRegeneratingWithSubstitute}
+                recipeTitle={recipe.title}
+                infoRequest={infoFor.index === index ? infoFor.request : 0}
+              />
+            </div>
           </li>
         ))}
       </ul>
+      {picking && <div className="sticky bottom-0 mt-3 flex gap-2 bg-white py-3">
+        <button type="button" onClick={() => void add(picked, recipe.title)} disabled={adding || !picked.length} className="min-h-[56px] flex-1 rounded-xl bg-emerald-800 px-4 text-lg font-bold text-white hover:bg-emerald-700 disabled:opacity-60">{adding ? 'Adding…' : `Add ${picked.length} item${picked.length === 1 ? '' : 's'} to my list`}</button>
+        <button type="button" onClick={() => setUnchecked(null)} disabled={adding} className="min-h-[56px] rounded-xl border-2 border-emerald-700 px-4 font-bold text-emerald-700">Cancel</button>
+      </div>}
     </div>
 
     {/* Instructions */}

@@ -1,32 +1,61 @@
 import { useState } from 'react';
-import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { cookingIdeaForDate, cookingTips } from '@/content/cooking-ideas';
 import { useRouter } from 'expo-router';
+import { ChaseDogs } from '@/components/brand';
+import { VoiceCommand } from '@/components/voice-command';
 import { Button, Card, Screen } from '@/components/ui';
+import { addToShoppingList } from '@/services/shopping-add';
 import { colors } from '@/theme';
 
 export default function HomeScreen() {
   const router = useRouter();
   const [tipIndex, setTipIndex] = useState(0);
+  const [notice, setNotice] = useState('');
   const idea = cookingIdeaForDate(new Date());
   const choices = [
-    { title: 'Scan a package', icon: '▥', description: 'Scan a food label or barcode and make it homemade.', go: () => router.push('/(tabs)/scan') },
-    { title: 'Plan my meals', icon: '▦', description: 'Preview a week of meals and save only what you want.', go: () => router.push('/(tabs)/plans') },
-    { title: 'Use my ingredients', icon: '♧', description: 'Speak, type, or photograph what you have.', go: () => router.push({ pathname: '/generate', params: { source: 'pantry' } }) },
-    { title: 'Choose a dish', icon: '♨', description: 'Tell us what you would like to cook.', go: () => router.push({ pathname: '/generate', params: { source: 'dish' } }) },
-    { title: 'Import a recipe', icon: '▤', description: 'Bring a recipe from a photo, file, or website.', go: () => router.push('/import-recipe') },
-    { title: 'Ask AI Chef', icon: '✧', description: 'Get recipe ideas and help with your cooking.', go: () => router.push('/chat') },
+    { title: 'Use my ingredients', icon: '🥕', go: () => router.push({ pathname: '/generate', params: { source: 'pantry' } }) },
+    { title: 'Choose a dish', icon: '🍲', go: () => router.push({ pathname: '/generate', params: { source: 'dish' } }) },
+    { title: 'Plan my meals', icon: '📅', go: () => router.push('/(tabs)/plans') },
+    { title: 'Import a recipe', icon: '📥', go: () => router.push('/import-recipe') },
+    { title: 'Ask AI Chef', icon: '👨‍🍳', wide: true, go: () => router.push('/chat') },
   ];
+  const add = (items: string[]) => {
+    setNotice('');
+    addToShoppingList(items).then(list => setNotice(`Added ${items.join(', ')} to ${list.name}.`), value => setNotice(value instanceof Error ? value.message : 'Could not add to your list.'));
+  };
   return <Screen><ScrollView contentContainerStyle={styles.content}>
-    <View style={styles.hero}><Image accessible={false} source={require('@/assets/images/recipe-reborn-logo.png')} style={styles.logo} /><View style={styles.grow}><Text style={styles.title}>What are we making?</Text><Text style={styles.body}>Pick a way to start something delicious.</Text></View></View>
-    <Card><Text style={styles.cardTitle}>Try a packaged favorite</Text><Text style={styles.body}>Practice reviewing, customizing and comparing a homemade recipe. Nothing is saved.</Text><Button label="Start guided practice" secondary onPress={() => router.push('/walkthrough')} /></Card>
-    {choices.map(choice => <Card key={choice.title}><View style={styles.row}><Text accessible={false} style={styles.icon}>{choice.icon}</Text><View style={styles.grow}><Text style={styles.cardTitle}>{choice.title}</Text><Text style={styles.body}>{choice.description}</Text></View></View><Button label={choice.title} onPress={choice.go} /></Card>)}
-    <Card><Text accessibilityRole="header" style={styles.cardTitle}>This week’s cooking idea</Text><Text style={styles.body}>{idea.title}: {idea.prompt}.</Text><Text style={styles.body}>Ideas rotate weekly. Review the prompt and your food preferences before generating a recipe online.</Text><Button label="Explore this recipe idea" secondary onPress={() => router.push({ pathname: '/generate', params: { source: 'dish', idea: idea.prompt } })} /></Card>
-    <Card><Text accessibilityRole="header" style={styles.cardTitle}>A little cooking know-how</Text><Text accessibilityLiveRegion="polite" style={styles.body}>{cookingTips[tipIndex]}</Text><Button label="Next cooking tip" secondary onPress={() => setTipIndex(index => (index + 1) % cookingTips.length)} /></Card>
+    <View style={styles.hero}>
+      <Text accessibilityRole="header" style={styles.title}>What <Text style={styles.junk}>junk</Text> are we chasing?</Text>
+      <ChaseDogs />
+      <Button label="Scan a package" onPress={() => router.push('/(tabs)/scan')} />
+    </View>
+    <View style={styles.tiles}>{choices.map(choice => <Pressable key={choice.title} accessibilityRole="button" accessibilityLabel={choice.title} onPress={choice.go} style={({ pressed }) => [styles.tile, choice.wide && styles.wide, pressed && styles.pressed]}>
+      <Text accessible={false} style={styles.icon}>{choice.icon}</Text><Text style={styles.tileText}>{choice.title}</Text>
+    </Pressable>)}</View>
+    <Card>
+      <VoiceCommand context={{ screen: 'menu' }} example="Add eggs to my shopping list" onCommand={command => {
+        if (command.type !== 'add-new') return null;
+        add(command.items); return `Adding ${command.items.join(', ')}…`;
+      }} />
+      {notice ? <Text accessibilityLiveRegion="polite" style={styles.body}>{notice}</Text> : null}
+    </Card>
+    <Card><Text style={styles.cardTitle}>New here?</Text><Text style={styles.body}>Practice with a sample package. Nothing is saved.</Text><Button label="Try a sample" secondary onPress={() => router.push('/walkthrough')} /></Card>
+    <Card>
+      <Text accessibilityRole="header" style={styles.cardTitle}>This week’s cooking idea</Text><Text style={styles.body}>{idea.title}: {idea.prompt}.</Text>
+      <Button label="Explore this idea" secondary onPress={() => router.push({ pathname: '/generate', params: { source: 'dish', idea: idea.prompt } })} />
+      <Text accessibilityLiveRegion="polite" style={styles.body}>Tip: {cookingTips[tipIndex]}</Text>
+      <Pressable accessibilityRole="button" onPress={() => setTipIndex(index => (index + 1) % cookingTips.length)} style={styles.next}><Text style={styles.link}>Next tip</Text></Pressable>
+    </Card>
   </ScrollView></Screen>;
 }
 const styles = StyleSheet.create({
-  content: { gap: 16, paddingBottom: 24 }, hero: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 4 },
-  logo: { width: 48, height: 48, resizeMode: 'contain' }, grow: { flex: 1, gap: 6 }, row: { flexDirection: 'row', alignItems: 'center', gap: 14 }, icon: { fontSize: 30, width: 38, textAlign: 'center', color: colors.green },
-  title: { color: colors.greenDark, fontWeight: '800', fontSize: 24 }, cardTitle: { color: colors.ink, fontWeight: '800', fontSize: 18 }, body: { color: colors.muted, lineHeight: 21 },
+  content: { gap: 14, paddingBottom: 24 }, hero: { backgroundColor: colors.yellow, borderRadius: 20, padding: 16, gap: 10 },
+  title: { color: colors.greenDark, fontWeight: '900', fontSize: 28, lineHeight: 33 }, junk: { color: colors.junk },
+  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 }, pressed: { opacity: 0.75 },
+  tile: { flexGrow: 1, flexBasis: '45%', minHeight: 84, padding: 13, gap: 4, borderRadius: 16, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.white },
+  wide: { flexBasis: '100%', minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  icon: { fontSize: 24 }, tileText: { color: colors.brown, fontSize: 17, fontWeight: '700' },
+  cardTitle: { color: colors.ink, fontWeight: '800', fontSize: 18 }, body: { color: colors.muted, fontSize: 15, lineHeight: 21 },
+  next: { minHeight: 44, justifyContent: 'center' }, link: { color: colors.greenDark, fontWeight: '700', fontSize: 16, textDecorationLine: 'underline' },
 });

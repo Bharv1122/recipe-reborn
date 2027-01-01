@@ -522,6 +522,7 @@ export function RecipeDetailModal({ recipe, onClose, onUpdate }: RecipeDetailMod
                   onDeleteIngredient={isLoadingNutrition || isSaving ? undefined : handleDeleteIngredient}
                   onSubstituteIngredient={isLoadingNutrition || isSaving ? undefined : handleSubstituteIngredient}
                   isRegeneratingWithSubstitute={isAdaptingImport || hasImportedAdaptation}
+                  onSave={isSaving || isAdaptingImport ? undefined : () => void handleSave()}
                 />
                 {recipeContentChanged && <p role="status" className="text-sm text-amber-800">Recipe content changed. Save the adapted copy before calculating new nutrition or cost estimates.</p>}
                 {!displayedComparison?.freshNutrition && (

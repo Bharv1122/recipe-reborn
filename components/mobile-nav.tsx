@@ -4,6 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { signOut } from 'next-auth/react';
 import { Button } from '@/components/ui/button';
+import { ColorThemeSelector } from '@/components/color-theme-selector';
 import {
   Sheet,
   SheetContent,
@@ -33,7 +34,7 @@ export function MobileNav({ authStatus }: MobileNavProps) {
       <Button
         variant="ghost"
         size="icon"
-        className="shrink-0 text-white hover:text-emerald-900 hover:bg-white/90 sm:w-auto sm:px-3"
+        className="h-11 w-11 shrink-0 text-[#1c0d00] hover:bg-white/70 hover:text-emerald-900 sm:w-auto sm:px-3"
         aria-label="Open menu"
         onClick={() => setOpen(true)}
       >
@@ -46,6 +47,7 @@ export function MobileNav({ authStatus }: MobileNavProps) {
         <SheetTitle className="text-white text-lg font-semibold">
           Menu
         </SheetTitle>
+        <div className="w-fit sm:hidden"><ColorThemeSelector /></div>
 
         {authStatus === 'loading' ? (
           <p className="px-4 py-3 text-sm text-emerald-50/80" role="status">
@@ -137,7 +139,7 @@ export function MobileNav({ authStatus }: MobileNavProps) {
               </Button>
             </Link>
             <Link href="/signup" onClick={close}>
-              <Button className="w-full justify-start bg-orange-500 hover:bg-orange-600 text-white font-semibold">
+              <Button className="w-full justify-start bg-[#ffd23f] hover:bg-[#ffdc6b] text-[#1c0d00] font-semibold">
                 Sign Up
               </Button>
             </Link>

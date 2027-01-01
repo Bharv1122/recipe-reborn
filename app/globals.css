@@ -24,17 +24,15 @@
    as certified.
    ------------------------------------------------------------------------- */
 
-/* Brand background — matches the Recipe Reborn logo's green radial gradient
-   (#14AB42 bright center-top fading to #054E36 at the edges) so the logo
-   artwork blends seamlessly into every page. */
+/* Brand look: dark green ground, yellow header, brown and dark green words. */
 :root,
 :root[data-color-theme='default'],
 :root[data-color-theme='forest'] {
-  --brand-bg-top: #14ab42;
-  --brand-bg-mid: #0b8540;
-  --brand-bg-low: #076b3b;
-  --brand-bg-edge: #054e36;
-  --brand-header: 4 73 49;
+  --brand-bg-top: #0b6b3a;
+  --brand-bg-mid: #04432e;
+  --brand-bg-low: #04432e;
+  --brand-bg-edge: #04432e;
+  --brand-header: 255 210 63;
 }
 
 /* Low vision / contrast sensitivity: drop the mid-tone green ground for a
@@ -45,7 +43,7 @@
   --brand-bg-mid: #0a2417;
   --brand-bg-low: #06170f;
   --brand-bg-edge: #010806;
-  --brand-header: 1 8 6;
+  --brand-header: 255 220 90;
 }
 
 :root[data-color-theme='high-contrast'] body {
@@ -142,7 +140,7 @@ body {
 }
 
 .brand-header {
-  background-color: rgb(var(--brand-header) / 0.78);
+  background-color: rgb(var(--brand-header));
 }
 
 /* Custom Animations */

@@ -1,0 +1,46 @@
+.stage{--art:var(--font-amatic),sans-serif;--plain:inherit;--pad:max(16px,4vw);position:relative;overflow:hidden;min-height:max(600px,calc(100vh - 64px));min-height:max(600px,calc(100svh - 64px));background:#ff7a1a;color:#04432e;container-type:inline-size;display:flex;flex-direction:column;padding:min(1.8vh,16px) var(--pad) 60px;font-weight:500;font-size:18px;line-height:1.4}
+.stage *{box-sizing:border-box;min-width:0}
+.wash{position:absolute;inset:0;background:#ffd23f;clip-path:inset(0 100% 0 0)}
+.brand{position:relative;z-index:2;display:flex;align-items:center;justify-content:center;gap:1.4vw;margin:0;font:italic 700 min(9.6vw,17vh)/1 ui-serif,Georgia,Cambria,"Times New Roman",Times,serif;color:#1c0d00;white-space:nowrap}
+.brand img{width:1.12em;height:1.12em;border-radius:50%;border:.045em solid #fff;flex:none}
+.copy{position:relative;margin:auto 0;padding:8px 0}
+.swap{position:relative;z-index:1;font-family:var(--art);font-weight:700;line-height:.9;letter-spacing:.06em;word-spacing:.08em}
+.h{-webkit-text-stroke:.05em currentColor;margin:0;font:inherit;text-align:center;font-size:min(8.2vw,14.2vh)}
+.good{position:absolute;inset:0}
+.good em{font-style:normal;color:#c9281d}
+.bad{color:#4a1500}
+.cap{margin:.35em 0 .3em;font-family:var(--font-body,system-ui),system-ui,sans-serif;font-weight:700;font-size:min(2.1vw,3.6vh);line-height:1.1;letter-spacing:0;word-spacing:0;text-align:center}
+.slots{position:relative;z-index:1;list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:1.4vw;font-family:var(--art);font-weight:700;font-size:min(4.3vw,7.4vh);line-height:1;letter-spacing:.05em;word-spacing:.08em}
+.slots li{display:grid;place-items:center}
+.slots span{grid-area:1/1;white-space:nowrap;padding:.12em .4em .16em;border-radius:.22em;-webkit-text-stroke:.045em currentColor}
+.junk{background:#2b1206;color:#ffb199}
+.fresh{background:#0b7a3b;color:#fff;transform:scale(0)}
+.go{position:relative;z-index:4;margin-top:min(2vh,16px);color:#1c0d00}
+.go p{margin:0;font-weight:700;font-size:clamp(18px,1.7vw,23px);max-width:27ch;line-height:1.3}
+.go .offer{font-size:17px;max-width:none}
+.btns{display:flex;gap:12px;margin:10px 0 6px}
+.cta{display:inline-block;text-align:center;background:#04432e;color:#fff;border-radius:16px;font-weight:700;font-size:36px;line-height:1.2;padding:18px 72px;min-height:64px;white-space:nowrap}
+.cta:hover,.login:hover{background:#066344}
+.dogs{position:absolute;z-index:0;left:0;bottom:14px;width:min(72cqw,132vh);aspect-ratio:640/310;pointer-events:none;transform-origin:50% 100%;-webkit-mask:linear-gradient(90deg,#0000,#000 5%);mask:linear-gradient(90deg,#0000,#000 5%)}
+.floor{position:absolute;inset:auto 0 0;height:52px;background:conic-gradient(#fff 25%,#04432e 0 50%,#fff 0 75%,#04432e 0) 0 0/52px 52px}
+.login{position:absolute;z-index:6;top:8px;right:10px;display:flex;align-items:center;min-height:44px;padding:0 18px;border-radius:12px;background:#04432e;color:#fff;font-weight:700;font-size:22px;line-height:1}
+.again{display:flex;justify-content:flex-end;padding:8px max(16px,4vw)}
+.again button{min-height:48px;font-weight:700;color:#fff}
+.stage a:focus-visible{outline:3px solid #fff;outline-offset:3px;box-shadow:0 0 0 7px #04432e}
+.again button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+@media (min-aspect-ratio:1/1){
+.h br{display:none}.h{white-space:nowrap}
+.copy{margin:0;padding:0;flex:1;display:flex;flex-direction:column}.swap{margin-top:4.4vh}
+.go{margin:auto auto auto 0;width:auto}.dogs{width:min(52cqw,87vh)}
+.go p{font-size:clamp(20px,min(2.3vw,3.9vh),36px);line-height:1.2}.go .offer{font-size:clamp(18px,min(1.85vw,3.1vh),29px)}
+}
+@media (max-aspect-ratio:1/1){
+.stage{padding-top:48px;padding-bottom:0}.brand{font-size:10.2vw;gap:2vw}
+.copy{margin:0 0 166px;margin-bottom:calc(38cqw + 2px);padding-top:2px}
+.h{font-size:min(16.4vw,8.6vh)}.cap{font-size:19px}
+.slots{grid-template-columns:1fr;gap:6px;font-size:min(8.8vw,4.6vh)}
+.go{text-align:center;margin-top:6px}.go p{font-size:min(5.9vw,28px);line-height:1.2;margin-inline:auto}.go .offer{font-size:min(4.75vw,24px)}
+.btns{gap:8px;margin:8px 0 5px}.cta{flex:1;padding:12px 10px;font-size:30px}
+.dogs{width:79cqw}
+.login{top:5px;right:8px;min-height:44px;font-size:20px}
+}

@@ -4,11 +4,12 @@ import { useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Checkbox } from '@/components/ui/checkbox';
-import { Badge } from '@/components/ui/badge';
 import { Copy, ExternalLink, Package, Plus, Trash2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { formatItemsForInstacart } from '@/lib/instacart-list';
+import { VoiceCommand } from '@/components/voice-command';
+import { groupShoppingItems, type ShoppingGroup } from '@/shared/shopping-groups';
+import type { VoiceCommand as Command } from '@/shared/voice-commands';
 
 interface ShoppingListItem {
   id: string;
@@ -32,27 +33,12 @@ interface ShoppingListViewProps {
   onUpdate: () => void;
 }
 
-const CATEGORY_ICONS: Record<string, string> = {
-  'Produce': '🥬',
-  'Dairy': '🥛',
-  'Meat & Seafood': '🍖',
-  'Pantry': '🥫',
-  'Other': '📦',
-};
-
 export function ShoppingListView({ list, onUpdate }: ShoppingListViewProps) {
   const [newItemName, setNewItemName] = useState('');
   const [adding, setAdding] = useState(false);
 
-  // Group items by category
-  const itemsByCategory = list.items.reduce((acc, item) => {
-    const category = item.category || 'Other';
-    if (!acc[category]) acc[category] = [];
-    acc[category].push(item);
-    return acc;
-  }, {} as Record<string, ShoppingListItem[]>);
-
-  const categories = Object.keys(itemsByCategory).sort();
+  const [busy, setBusy] = useState(false);
+  const groups = groupShoppingItems(list.items);
   const checkedCount = list.items.filter((item) => item.checked).length;
   const progress = list.items.length > 0 ? Math.round((checkedCount / list.items.length) * 100) : 0;
   const instacartText = formatItemsForInstacart(list.items);
@@ -69,69 +55,49 @@ export function ShoppingListView({ list, onUpdate }: ShoppingListViewProps) {
     }
   };
 
-  const handleToggleItem = async (itemId: string, checked: boolean) => {
-    try {
-      const response = await fetch(`/api/shopping-lists/${list.id}/items/${itemId}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ checked }),
-      });
-
-      if (response.ok) {
-        onUpdate();
-      } else {
-        toast.error('Failed to update item');
-      }
-    } catch (error) {
-      console.error('Error updating item:', error);
-      toast.error('Failed to update item');
-    }
+  const send = async (path: string, init: RequestInit) => {
+    const response = await fetch(`/api/shopping-lists/${list.id}/items${path}`, { headers: { 'Content-Type': 'application/json' }, ...init });
+    if (!response.ok) throw new Error('Your shopping list could not be updated. Please try again.');
   };
-
-  const handleDeleteItem = async (itemId: string) => {
+  // One line can stand for the same ingredient from several recipes.
+  const change = async (work: () => Promise<unknown>, done?: string) => {
+    if (busy) return;
+    setBusy(true);
     try {
-      const response = await fetch(`/api/shopping-lists/${list.id}/items/${itemId}`, {
-        method: 'DELETE',
-      });
-
-      if (response.ok) {
-        onUpdate();
-        toast.success('Item removed');
-      } else {
-        toast.error('Failed to remove item');
-      }
+      await work();
+      if (done) toast.success(done);
     } catch (error) {
-      console.error('Error deleting item:', error);
-      toast.error('Failed to remove item');
-    }
-  };
-
-  const handleAddItem = async () => {
-    if (!newItemName.trim()) return;
-
-    try {
-      setAdding(true);
-      const response = await fetch(`/api/shopping-lists/${list.id}/items`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          ingredient: newItemName,
-          category: 'Other',
-        }),
-      });
-
-      if (response.ok) {
-        setNewItemName('');
-        onUpdate();
-        toast.success('Item added');
-      } else {
-        toast.error('Failed to add item');
-      }
-    } catch (error) {
-      console.error('Error adding item:', error);
-      toast.error('Failed to add item');
+      toast.error(error instanceof Error ? error.message : 'Your shopping list could not be updated.');
     } finally {
-      setAdding(false);
+      setBusy(false);
+      onUpdate();
+    }
+  };
+  const toggle = (group: ShoppingGroup, checked: boolean) =>
+    void change(() => Promise.all(group.ids.map((id) => send(`/${id}`, { method: 'PATCH', body: JSON.stringify({ checked }) }))));
+  const remove = (group: ShoppingGroup) =>
+    void change(() => Promise.all(group.ids.map((id) => send(`/${id}`, { method: 'DELETE' }))), `Removed ${group.label}`);
+  const addItems = async (ingredients: string[]) => {
+    setAdding(true);
+    await change(async () => { await send('', { method: 'POST', body: JSON.stringify({ ingredients }) }); setNewItemName(''); }, `Added ${ingredients.join(', ')}`);
+    setAdding(false);
+  };
+  const handleAddItem = () => {
+    const name = newItemName.trim();
+    if (name) void addItems([name]);
+  };
+  const clearBought = () => {
+    if (!window.confirm(`Clear ${checkedCount} bought item${checkedCount === 1 ? '' : 's'} from ${list.name}? This cannot be undone.`)) return false;
+    void change(() => send('', { method: 'DELETE' }), 'Bought items cleared');
+    return true;
+  };
+  const onCommand = (command: Command): string | null => {
+    if (busy) return 'Still working on the last change. Please try again.';
+    switch (command.type) {
+      case 'add-new': void addItems(command.items); return `Adding ${command.items.join(', ')}…`;
+      case 'check': toggle(groups[command.index], command.checked); return `${command.checked ? 'Checked off' : 'Unchecked'} ${groups[command.index].label}.`;
+      case 'clear': if (!checkedCount) return 'Nothing is checked off yet.'; return clearBought() ? 'Clearing bought items…' : 'Okay, nothing was cleared.';
+      default: return null;
     }
   };
 
@@ -148,12 +114,57 @@ export function ShoppingListView({ list, onUpdate }: ShoppingListViewProps) {
           <div className="shrink-0 text-right">
             <div className="text-2xl font-bold text-primary">{progress}%</div>
             <div className="text-xs text-muted-foreground">
-              {checkedCount} of {list.items.length}
+              {checkedCount} of {list.items.length} bought
             </div>
           </div>
         </div>
       </CardHeader>
       <CardContent className="space-y-6">
+        {/* Add New Item */}
+        <div className="flex gap-2">
+          <Input
+            placeholder="Add an item"
+            aria-label="Add an item"
+            value={newItemName}
+            onChange={(e) => setNewItemName(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && handleAddItem()}
+            disabled={adding}
+          />
+          <Button
+            aria-label="Add item"
+            onClick={handleAddItem}
+            disabled={!newItemName.trim() || adding || busy}
+          >
+            <Plus className="h-4 w-4" />
+          </Button>
+        </div>
+
+        {groups.length === 0 ? (
+          <div className="py-12 text-center text-muted-foreground">
+            <Package className="mx-auto mb-4 h-12 w-12 opacity-50" />
+            <p>Nothing here yet</p>
+            <p className="mt-1 text-sm">Add items here, or tap “Add to shopping list” on any recipe.</p>
+          </div>
+        ) : (
+          <ul className="divide-y divide-gray-200">
+            {groups.map((group) => (
+              <li key={group.key} className="flex items-center gap-3 py-1">
+                <label className="flex min-h-[56px] min-w-0 flex-1 cursor-pointer items-center gap-3">
+                  <input type="checkbox" checked={group.checked} disabled={busy} onChange={(event) => toggle(group, event.target.checked)} className="h-7 w-7 shrink-0 accent-emerald-700" />
+                  <span className="min-w-0 break-words">
+                    <span className={group.checked ? 'text-lg text-gray-500 line-through' : 'text-lg text-gray-900'}>{group.label}</span>
+                    {group.sources.length > 0 && <span className="block text-sm text-gray-600">{group.sources.join(' + ')}</span>}
+                  </span>
+                </label>
+                <Button variant="ghost" size="icon" aria-label={`Remove ${group.label}`} disabled={busy} className="h-11 w-11 shrink-0 text-gray-600 hover:text-red-700" onClick={() => remove(group)}>
+                  <Trash2 className="h-5 w-5" />
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
+        {checkedCount > 0 && <Button type="button" variant="outline" disabled={busy} onClick={clearBought} className="min-h-[48px] w-full border-2 border-emerald-700 text-base font-bold text-emerald-700">Clear bought items</Button>}
+        <VoiceCommand context={{ screen: 'shopping', items: groups.map((group) => group.label) }} example="Add milk" onCommand={onCommand} />
         {list.items.length > 0 && (
           <section aria-labelledby="instacart-handoff-title" className="rounded-xl border border-emerald-200 bg-emerald-50 p-4">
             <h3 id="instacart-handoff-title" className="font-semibold text-emerald-950">
@@ -167,12 +178,12 @@ export function ShoppingListView({ list, onUpdate }: ShoppingListViewProps) {
                 type="button"
                 onClick={handleCopyForInstacart}
                 disabled={!instacartText}
-                className="min-h-11 bg-emerald-700 text-white hover:bg-emerald-800"
+                className="min-h-[44px] bg-emerald-700 text-white hover:bg-emerald-800"
               >
                 <Copy className="mr-2 h-4 w-4" aria-hidden="true" />
                 Copy for Instacart
               </Button>
-              <Button asChild type="button" variant="outline" className="min-h-11 border-emerald-700 text-emerald-900">
+              <Button asChild type="button" variant="outline" className="min-h-[44px] border-emerald-700 text-emerald-900">
                 <a href="https://www.instacart.com/store" target="_blank" rel="noreferrer">
                   <ExternalLink className="mr-2 h-4 w-4" aria-hidden="true" />
                   Open Instacart
@@ -183,98 +194,6 @@ export function ShoppingListView({ list, onUpdate }: ShoppingListViewProps) {
               Recipe Reborn copies text only. You choose products, retailer, checkout, and delivery in Instacart. Alcohol availability varies; purchasers must be 21+ and show valid ID.
             </p>
           </section>
-        )}
-
-        {/* Add New Item */}
-        <div className="flex gap-2">
-          <Input
-            placeholder="Add new item..."
-            value={newItemName}
-            onChange={(e) => setNewItemName(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && handleAddItem()}
-            disabled={adding}
-          />
-          <Button
-            onClick={handleAddItem}
-            disabled={!newItemName.trim() || adding}
-          >
-            <Plus className="h-4 w-4" />
-          </Button>
-        </div>
-
-        {/* Items by Category */}
-        {list.items.length === 0 ? (
-          <div className="text-center py-12 text-muted-foreground">
-            <Package className="h-12 w-12 mx-auto mb-4 opacity-50" />
-            <p>No items in this list yet</p>
-            <p className="text-sm mt-1">Add items manually or generate from meal plans</p>
-          </div>
-        ) : (
-          <div className="space-y-6">
-            {categories.map((category) => {
-              const items = itemsByCategory[category];
-              const categoryIcon = CATEGORY_ICONS[category] || CATEGORY_ICONS['Other'];
-
-              return (
-                <div key={category} className="space-y-3">
-                  <div className="flex items-center gap-2 pb-2 border-b">
-                    <span className="text-lg">{categoryIcon}</span>
-                    <h3 className="font-semibold text-sm uppercase tracking-wide">
-                      {category}
-                    </h3>
-                    <Badge variant="secondary" className="ml-auto">
-                      {items.length}
-                    </Badge>
-                  </div>
-
-                  <div className="space-y-2">
-                    {items.map((item) => (
-                      <div
-                        key={item.id}
-                        className={`flex items-center gap-3 p-3 rounded-lg border transition-colors ${
-                          item.checked
-                            ? 'bg-secondary/50 opacity-60'
-                            : 'bg-background hover:bg-secondary/30'
-                        }`}
-                      >
-                        <Checkbox
-                          checked={item.checked}
-                          onCheckedChange={(checked) =>
-                            handleToggleItem(item.id, checked as boolean)
-                          }
-                        />
-
-                        <div className="flex-1">
-                          <div className={`font-medium ${item.checked ? 'line-through' : ''}`}>
-                            {item.quantity && item.unit
-                              ? `${item.quantity} ${item.unit} `
-                              : item.quantity
-                              ? `${item.quantity} `
-                              : ''}
-                            {item.ingredient}
-                          </div>
-                          {item.recipeTitle && (
-                            <div className="text-xs text-muted-foreground mt-1">
-                              From: {item.recipeTitle}
-                            </div>
-                          )}
-                        </div>
-
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-8 w-8 text-muted-foreground hover:text-destructive"
-                          onClick={() => handleDeleteItem(item.id)}
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
         )}
       </CardContent>
     </Card>
