@@ -115,20 +115,16 @@ export default function ShoppingListsPage() {
   }
 
   return (
-    <div className="bg-[#fff8ec] min-h-screen py-12 px-4">
-      <div className="max-w-7xl mx-auto space-y-6">
+    <div className="bg-[#fff8ec] min-h-screen px-4 py-6 sm:py-10">
+      <div className="max-w-7xl mx-auto space-y-5">
         {/* Header */}
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0">
-            <h1 className="text-4xl font-bold text-[#04432e]">Grab the fresh stuff</h1>
+            <h1 className="artsy text-[48px]">Grab the fresh stuff</h1>
             <p className="text-[#4c5a51] mt-2">
               Everything you add this week stays here until you shop.
             </p>
           </div>
-          <Button onClick={handleCreateList} size="lg" className="w-full bg-[#ffd23f] font-bold text-[#1c0d00] hover:bg-[#ffdc6b] sm:w-auto">
-            <Plus className="mr-2 h-5 w-5" />
-            New List
-          </Button>
         </div>
 
         {lists.length === 0 ? (
@@ -158,9 +154,9 @@ export default function ShoppingListsPage() {
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
             {/* Sidebar - Lists */}
-            <div className="min-w-0 space-y-3 lg:col-span-1">
-              <h3 className="font-semibold text-sm text-[#4c5a51] uppercase tracking-wide">
-                Your Lists
+            <div className="order-2 min-w-0 space-y-3 lg:order-1 lg:col-span-1">
+              <h3 className="text-xl font-bold text-[#04432e]">
+                Choose another list
               </h3>
               {lists.map((list) => (
                 <ShoppingListCard
@@ -171,10 +167,14 @@ export default function ShoppingListsPage() {
                   onDelete={() => handleDeleteList(list.id)}
                 />
               ))}
+              <Button onClick={handleCreateList} className="min-h-[52px] w-full rounded-[14px] bg-[#ffd23f] text-lg font-bold text-[#1c0d00] hover:bg-[#ffdc6b]">
+                <Plus className="mr-2 h-5 w-5" />
+                New list
+              </Button>
             </div>
 
             {/* Main Content - List Items */}
-            <div className="min-w-0 lg:col-span-3">
+            <div className="order-1 min-w-0 lg:order-2 lg:col-span-3">
               {selectedList && (
                 <ShoppingListView
                   list={selectedList}

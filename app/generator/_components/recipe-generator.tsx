@@ -1508,16 +1508,16 @@ export function RecipeGenerator({ savedRecipeCount = 0, recentIngredients = [], 
           ref={resultRef}
           tabIndex={-1}
           aria-labelledby="generated-recipe-title"
-          className="shadow-lg border-0 bg-white scroll-mt-4 focus:outline-none"
+          className="scroll-mt-4 border-0 bg-transparent shadow-none focus:outline-none"
         >
-          <CardHeader className="bg-gradient-to-r from-emerald-50 to-orange-50">
+          <CardHeader className="px-0">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <CardTitle id="generated-recipe-title" className="min-w-0 break-words text-xl text-gray-900 sm:text-2xl">{recipe?.title}</CardTitle>
+              <CardTitle id="generated-recipe-title" className="artsy min-w-0 break-words text-[44px]">{recipe?.title}</CardTitle>
               <Button
                 onClick={saveRecipe}
                 variant="outline"
                 disabled={isSaving || isLoadingNutrition || isLoadingCost || isRegeneratingWithSubstitute || isAdaptingImport}
-                className="min-h-11 w-full border-emerald-700 text-emerald-800 hover:bg-emerald-50 focus-visible:ring-2 focus-visible:ring-emerald-700 focus-visible:ring-offset-2 sm:w-auto"
+                className="min-h-[52px] w-full rounded-[14px] border-0 bg-[#04432e] text-lg font-bold text-white hover:bg-[#066344] hover:text-white focus-visible:ring-2 focus-visible:ring-[#04432e] focus-visible:ring-offset-2 sm:w-auto"
               >
                 {isSaving ? (
                   <>
@@ -1533,7 +1533,7 @@ export function RecipeGenerator({ savedRecipeCount = 0, recentIngredients = [], 
               </Button>
             </div>
           </CardHeader>
-          <CardContent className="pt-6 space-y-6">
+          <CardContent className="space-y-6 px-0">
             {isImportedRecipe && (
               <section className="space-y-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4">
                 <div>
@@ -1589,8 +1589,8 @@ export function RecipeGenerator({ savedRecipeCount = 0, recentIngredients = [], 
             />
 
             {/* Dietary Customization Buttons */}
-            {!isImportedRecipe && <div className="pt-6 border-t">
-              <h3 className="text-lg font-semibold text-gray-900 mb-4">Customize This Recipe</h3>
+            {!isImportedRecipe && <div className="rounded-2xl border border-[#dde5df] bg-white p-4">
+              <h3 className="mb-4 text-xl font-bold text-[#04432e]">Make it your way</h3>
               
               {/* Preset Dietary Options */}
               <div className="flex flex-wrap gap-3 mb-4">
@@ -1600,9 +1600,9 @@ export function RecipeGenerator({ savedRecipeCount = 0, recentIngredients = [], 
                     onClick={() => generateRecipe(button?.value)}
                     variant="outline"
                     disabled={isGenerating}
-                    className="border-orange-500 text-orange-600 hover:bg-orange-50"
+                    className="min-h-11 rounded-full border-0 bg-[#e8f3ec] px-4 text-base font-bold text-[#04432e] hover:bg-[#d3e8da] hover:text-[#04432e]"
                   >
-                    {button?.label}
+                    {button?.label.replace('Make it ', '')}
                   </Button>
                 ))}
               </div>
@@ -1633,7 +1633,7 @@ export function RecipeGenerator({ savedRecipeCount = 0, recentIngredients = [], 
                       }
                     }}
                     disabled={isGenerating || !customCustomization.trim()}
-                    className="bg-orange-600 hover:bg-orange-700 text-white"
+                    className="bg-[#04432e] hover:bg-[#066344] text-white"
                   >
                     {isGenerating ? (
                       <>

@@ -452,9 +452,9 @@ export function RecipeDetailModal({ recipe, onClose, onUpdate }: RecipeDetailMod
   return (
     <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
       <DialogContent aria-describedby={undefined} className="block w-[calc(100%-2rem)] max-w-4xl max-h-[90dvh] overflow-y-auto rounded-lg p-0">
-        <Card className="shadow-2xl border-0 bg-white">
-          <CardHeader className="bg-gradient-to-r from-emerald-50 to-orange-50 relative">
-            <DialogTitle className="min-w-0 break-words text-xl text-gray-900 pr-12 sm:text-2xl">{recipe?.title}</DialogTitle>
+        <Card className="border-0 bg-[#fff8ec] shadow-2xl">
+          <CardHeader className="relative bg-[#ffd23f]">
+            <DialogTitle className="artsy min-w-0 break-words pr-12 text-[40px]">{recipe?.title}</DialogTitle>
           </CardHeader>
           <CardContent className="pt-6">
             <Tabs defaultValue="recipe" className="w-full">

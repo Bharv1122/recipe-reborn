@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Copy, ExternalLink, Package, Plus, Trash2 } from 'lucide-react';
+import { Copy, ExternalLink, Package, Trash2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { formatItemsForInstacart } from '@/lib/instacart-list';
 import { VoiceCommand } from '@/components/voice-command';
@@ -83,8 +83,8 @@ export function ShoppingListView({ list, onUpdate }: ShoppingListViewProps) {
     setAdding(false);
   };
   const handleAddItem = () => {
-    const name = newItemName.trim();
-    if (name) void addItems([name]);
+    const names = newItemName.split(',').map((name) => name.trim()).filter(Boolean);
+    if (names.length) void addItems(names);
   };
   const clearBought = () => {
     if (!window.confirm(`Clear ${checkedCount} bought item${checkedCount === 1 ? '' : 's'} from ${list.name}? This cannot be undone.`)) return false;
@@ -102,8 +102,8 @@ export function ShoppingListView({ list, onUpdate }: ShoppingListViewProps) {
   };
 
   return (
-    <Card>
-      <CardHeader>
+    <Card className="rounded-2xl border-[#dde5df] shadow-none">
+      <CardHeader className="pb-3">
         <div className="flex min-w-0 items-start justify-between gap-4">
           <div className="min-w-0 flex-1">
             <CardTitle className="break-words text-2xl [overflow-wrap:anywhere]">{list.name}</CardTitle>
@@ -112,7 +112,7 @@ export function ShoppingListView({ list, onUpdate }: ShoppingListViewProps) {
             )}
           </div>
           <div className="shrink-0 text-right">
-            <div className="text-2xl font-bold text-primary">{progress}%</div>
+            <div className="text-2xl font-bold text-[#04432e]">{progress}%</div>
             <div className="text-xs text-muted-foreground">
               {checkedCount} of {list.items.length} bought
             </div>
@@ -120,25 +120,6 @@ export function ShoppingListView({ list, onUpdate }: ShoppingListViewProps) {
         </div>
       </CardHeader>
       <CardContent className="space-y-6">
-        {/* Add New Item */}
-        <div className="flex gap-2">
-          <Input
-            placeholder="Add an item"
-            aria-label="Add an item"
-            value={newItemName}
-            onChange={(e) => setNewItemName(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && handleAddItem()}
-            disabled={adding}
-          />
-          <Button
-            aria-label="Add item"
-            onClick={handleAddItem}
-            disabled={!newItemName.trim() || adding || busy}
-          >
-            <Plus className="h-4 w-4" />
-          </Button>
-        </div>
-
         {groups.length === 0 ? (
           <div className="py-12 text-center text-muted-foreground">
             <Package className="mx-auto mb-4 h-12 w-12 opacity-50" />
@@ -150,7 +131,7 @@ export function ShoppingListView({ list, onUpdate }: ShoppingListViewProps) {
             {groups.map((group) => (
               <li key={group.key} className="flex items-center gap-3 py-1">
                 <label className="flex min-h-[56px] min-w-0 flex-1 cursor-pointer items-center gap-3">
-                  <input type="checkbox" checked={group.checked} disabled={busy} onChange={(event) => toggle(group, event.target.checked)} className="h-7 w-7 shrink-0 accent-emerald-700" />
+                  <input type="checkbox" checked={group.checked} disabled={busy} onChange={(event) => toggle(group, event.target.checked)} className="h-7 w-7 shrink-0 accent-[#0b6b3a]" />
                   <span className="min-w-0 break-words">
                     <span className={group.checked ? 'text-lg text-gray-500 line-through' : 'text-lg text-gray-900'}>{group.label}</span>
                     {group.sources.length > 0 && <span className="block text-sm text-gray-600">{group.sources.join(' + ')}</span>}
@@ -163,7 +144,26 @@ export function ShoppingListView({ list, onUpdate }: ShoppingListViewProps) {
             ))}
           </ul>
         )}
-        {checkedCount > 0 && <Button type="button" variant="outline" disabled={busy} onClick={clearBought} className="min-h-[48px] w-full border-2 border-emerald-700 text-base font-bold text-emerald-700">Clear bought items</Button>}
+        {checkedCount > 0 && <Button type="button" variant="outline" disabled={busy} onClick={clearBought} className="min-h-[48px] w-full rounded-[14px] border-2 border-[#04432e] text-lg font-bold text-[#04432e]">Clear bought items</Button>}
+        {/* Add New Item */}
+        <div className="grid gap-2 rounded-2xl border border-[#dde5df] p-4">
+          <Input
+            placeholder="Milk, eggs, bread"
+            aria-label="Add something else"
+            className="h-[52px] rounded-xl border-2 border-[#04432e] bg-white text-lg"
+            value={newItemName}
+            onChange={(e) => setNewItemName(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && handleAddItem()}
+            disabled={adding}
+          />
+          <Button
+            onClick={handleAddItem}
+            className="min-h-[52px] rounded-[14px] bg-[#04432e] text-lg font-bold text-white hover:bg-[#066344]"
+            disabled={!newItemName.trim() || adding || busy}
+          >
+            Add something else
+          </Button>
+        </div>
         <VoiceCommand context={{ screen: 'shopping', items: groups.map((group) => group.label) }} example="Add milk" onCommand={onCommand} />
         {list.items.length > 0 && (
           <section aria-labelledby="instacart-handoff-title" className="rounded-xl border border-emerald-200 bg-emerald-50 p-4">

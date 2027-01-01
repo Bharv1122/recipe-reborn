@@ -34,7 +34,7 @@ function NutritionCard({
 }) {
   const palette = tone === 'before'
     ? 'border-amber-200 bg-amber-50/80 text-amber-950'
-    : 'border-emerald-200 bg-emerald-50/80 text-emerald-950';
+    : 'border-[#dde5df] bg-[#e8f3ec] text-[#04432e]';
 
   return (
     <div className={`rounded-xl border p-4 ${palette}`}>
@@ -64,19 +64,19 @@ export function NutritionComparison({
   );
 
   return (
-    <section className="rounded-xl border border-blue-200 bg-blue-50/70 p-4" aria-labelledby="nutrition-comparison-title">
+    <section className="rounded-2xl border border-[#dde5df] bg-white p-4" aria-labelledby="nutrition-comparison-title">
       <div className="flex items-start gap-3">
-        <HeartPulse className="mt-0.5 h-5 w-5 shrink-0 text-blue-700" aria-hidden="true" />
+        <HeartPulse className="mt-0.5 h-5 w-5 shrink-0 text-[#04432e]" aria-hidden="true" />
         <div className="min-w-0 flex-1">
-          <h3 id="nutrition-comparison-title" className="font-semibold text-blue-950">
+          <h3 id="nutrition-comparison-title" className="text-xl font-bold text-[#04432e]">
             Nutrition
           </h3>
-          <p className="mt-1 text-sm leading-6 text-blue-900">
+          <p className="mt-1 text-sm leading-6 text-[#4c5a51]">
             Fresh-recipe values are estimates based on ingredients, portions, brand choices, preparation, and available nutrition data. Actual values can vary.
           </p>
 
           {!original && (
-            <p className="mt-3 rounded-lg bg-white p-3 text-sm text-blue-900 shadow-sm">
+            <p className="mt-3 rounded-lg bg-[#fff8ec] p-3 text-sm text-[#4c5a51]">
               No original Nutrition Facts were provided for this recipe. Recipe Reborn will not infer package values from an ingredient list.
             </p>
           )}
@@ -104,7 +104,7 @@ export function NutritionComparison({
                 tone="after"
               />
             ) : (
-              <div className="rounded-xl border border-emerald-200 bg-emerald-50/80 p-4 text-emerald-950">
+              <div className="rounded-xl border border-[#dde5df] bg-[#e8f3ec] p-4 text-[#04432e]">
                 <h4 className="font-semibold">Fresh recipe</h4>
                 {isLoading ? (
                   <p className="mt-2 flex items-center gap-2 text-sm leading-6">
@@ -118,7 +118,7 @@ export function NutritionComparison({
             )}
           </div>
 
-          <p className="mt-3 text-xs leading-5 text-blue-900">
+          <p className="mt-3 text-xs leading-5 text-[#4c5a51]">
             Original package values are shown separately when provided. No percentage improvement is claimed when serving sizes differ.
           </p>
         </div>

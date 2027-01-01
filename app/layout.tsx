@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { Inter } from 'next/font/google';
+import { Amatic_SC, Inter } from 'next/font/google';
 import Script from 'next/script';
 import { Analytics } from '@vercel/analytics/next';
 import { SpeedInsights } from '@vercel/speed-insights/next';
@@ -13,6 +13,8 @@ import { FunnelVisitTracker } from './_components/funnel-visit-tracker';
 import { AskChef } from '@/components/ask-chef';
 
 const inter = Inter({ subsets: ['latin'] });
+// The hand-drawn headline lettering, used through the .artsy class.
+const amatic = Amatic_SC({ subsets: ['latin'], weight: '700', variable: '--font-amatic' });
 
 export const dynamic = 'force-dynamic';
 
@@ -128,7 +130,7 @@ export default async function RootLayout({
           }}
         />
       </head>
-      <body className={inter.className}>
+      <body className={`${inter.className} ${amatic.variable}`}>
         <Script id="recipe-reborn-color-theme" strategy="beforeInteractive">
           {/* Applied before paint so a chosen display mode never flashes the
               default first. Legacy green names map to 'default'. */}
